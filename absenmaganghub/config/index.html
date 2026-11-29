@@ -386,11 +386,44 @@ function panggil(fn, args, keepalive) {
   });
 }
 function bersihPesan(m) { return String(m || '').replace(/^(Error|Exception):\s*/, '').replace(/^SESI_HABIS:\s*/, ''); }
+var CACHE = {}, BACA_DATA = ['harian', 'rekap', 'kegiatan', 'izin', 'peserta', 'waStatus', 'pengaturan', 'audit'];
+var TANPA_UBAH = ['muat', 'foto', 'fotoDurasi', 'detak', 'catat', 'keluar', 'lihatPin', 'waPratinjau'];
+var BACA_AKHIR = {};
 function api(aksi, data, keepalive) {
+  if (BACA_DATA.indexOf(aksi) === -1 && TANPA_UBAH.indexOf(aksi) === -1) CACHE = {};
   return panggil('adminApi', [A.token, aksi, data || {}], keepalive).catch(function (e) {
     if (/SESI_HABIS/.test(e.message)) { keluar(true); toast(bersihPesan(e.message), 'galat'); }
     throw new Error(bersihPesan(e.message));
   });
+}
+function baca(aksi, data, pakai, gagal) {
+  var kunci = aksi + '|' + JSON.stringify(data || {}), hal = A.hal, ada = CACHE[kunci];
+  BACA_AKHIR[hal] = kunci;
+  var masih = function () { return A.hal === hal && BACA_AKHIR[hal] === kunci && !!A.token; };
+  if (ada) { try { pakai(JSON.parse(ada)); } catch (e) { } }
+  return api(aksi, data).then(function (r) {
+    var sj = JSON.stringify(r);
+    CACHE[kunci] = sj;
+    if (sj !== ada && masih()) pakai(r);
+  }).catch(function (e) {
+    if (!masih()) return;
+    if (ada) toast('Data belum diperbarui: ' + e.message, 'galat'); else gagal(e);
+  });
+}
+function praMuat() {
+  if (!isAdmin()) return;
+  var hi = hariIni(), antre = [['harian', { tanggal: hi }], ['izin', { status: 'MENUNGGU' }], ['peserta', {}],
+    ['rekap', { mulai: awalBulan(hi), selesai: hi }], ['kegiatan', { mulai: tambahHari(hi, -6), selesai: hi, id: '' }]];
+  var jalan = function () {
+    var x = antre.shift();
+    if (!x || !A.token) return;
+    var kunci = x[0] + '|' + JSON.stringify(x[1]);
+    if (CACHE[kunci]) { jalan(); return; }
+    var d = JSON.parse(JSON.stringify(x[1]));
+    d._pra = true;
+    api(x[0], d).then(function (r) { if (!CACHE[kunci]) CACHE[kunci] = JSON.stringify(r); jalan(); }).catch(function () { jalan(); });
+  };
+  jalan();
 }
 var tToast = null;
 function toast(pesan, jenis) {
@@ -564,8 +597,7 @@ function halHarian() {
   $('hKanan').onclick = function () { A.tgl = tambahHari(A.tgl, 1); halHarian(); };
   if ($('hHariIni')) $('hHariIni').onclick = function () { A.tgl = hariIni(); halHarian(); };
   $('hCari').oninput = function () { A.cari = this.value; renderHarian(); catatCari('harian', this.value); };
-  api('harian', { tanggal: A.tgl }).then(function (r) { A.harian = r; renderHarian(); })
-    .catch(function (e) { $('hIsi').innerHTML = galatKartu(e.message); });
+  baca('harian', { tanggal: A.tgl }, function (r) { A.harian = r; renderHarian(); }, function (e) { $('hIsi').innerHTML = galatKartu(e.message); });
 }
 function cocokFilter(b) {
   var f = A.filter, a = b.absen;
@@ -758,8 +790,7 @@ function halRekap() {
 }
 function muatRekap() {
   $('rkIsi').innerHTML = memuat('Menghitung rekap...');
-  api('rekap', { mulai: $('rkM').value, selesai: $('rkS').value }).then(function (r) { A.rekap = r; renderRekap(); })
-    .catch(function (e) { $('rkIsi').innerHTML = galatKartu(e.message); });
+  baca('rekap', { mulai: $('rkM').value, selesai: $('rkS').value }, function (r) { A.rekap = r; renderRekap(); }, function (e) { $('rkIsi').innerHTML = galatKartu(e.message); });
 }
 function renderRekap() {
   var r = A.rekap, h = '';
@@ -829,8 +860,7 @@ function halKegiatan() {
 function muatKegiatan() {
   A.kegId = $('kgP').value;
   $('kgIsi').innerHTML = memuat();
-  api('kegiatan', { mulai: $('kgM').value, selesai: $('kgS').value, id: A.kegId }).then(function (r) { A.keg = r; renderKegiatan(); })
-    .catch(function (e) { $('kgIsi').innerHTML = galatKartu(e.message); });
+  baca('kegiatan', { mulai: $('kgM').value, selesai: $('kgS').value, id: A.kegId }, function (r) { A.keg = r; renderKegiatan(); }, function (e) { $('kgIsi').innerHTML = galatKartu(e.message); });
 }
 function renderKegiatan() {
   var r = A.keg, h = '';
@@ -854,8 +884,7 @@ function halIzin() {
   $('konten').innerHTML = '<div class="alat"><div class="segmen" role="group" aria-label="Filter status"><button data-iz="MENUNGGU" aria-pressed="' + (A.izinFilter === 'MENUNGGU') + '">Menunggu</button>' +
     '<button data-iz="" aria-pressed="' + (A.izinFilter === '') + '">Semua</button></div></div><div id="izIsi">' + memuat() + '</div>';
   $$('[data-iz]').forEach(function (b) { b.onclick = function () { A.izinFilter = b.getAttribute('data-iz'); halIzin(); }; });
-  api('izin', { status: A.izinFilter }).then(function (r) { A.izin = r; A.menunggu = r.menunggu; renderMenu(); renderIzin(); })
-    .catch(function (e) { $('izIsi').innerHTML = galatKartu(e.message); });
+  baca('izin', { status: A.izinFilter }, function (r) { A.izin = r; A.menunggu = r.menunggu; renderMenu(); renderIzin(); }, function (e) { $('izIsi').innerHTML = galatKartu(e.message); });
 }
 function renderIzin() {
   var r = A.izin, h = '';
@@ -910,7 +939,7 @@ function halPeserta() {
       });
     };
   }
-  api('peserta').then(function (r) { A.peserta = r.peserta; renderPeserta(); }).catch(function (e) { $('psIsi').innerHTML = galatKartu(e.message); });
+  baca('peserta', {}, function (r) { A.peserta = r.peserta; renderPeserta(); }, function (e) { $('psIsi').innerHTML = galatKartu(e.message); });
 }
 function setelahPeserta(r) {
   A.peserta = r.peserta;
@@ -1009,7 +1038,7 @@ function dialogImpor() {
 
 function halWa() {
   $('konten').innerHTML = memuat();
-  api('waStatus').then(function (r) { A.wa = r; renderWa(); }).catch(function (e) { $('konten').innerHTML = galatKartu(e.message); });
+  baca('waStatus', {}, function (r) { A.wa = r; renderWa(); }, function (e) { $('konten').innerHTML = galatKartu(e.message); });
 }
 function renderWa() {
   var r = A.wa, jadwal = function (arr) { return arr.length ? arr.map(function (j) { return '<span class="chip">' + esc(j) + '</span>'; }).join(' ') : '<span class="redup">Mati</span>'; };
@@ -1028,7 +1057,8 @@ function renderWa() {
   };
   h += '<div class="grid-set">' + kartuJenis('MASUK', 'Belum clock in', 'Daftar peserta yang belum clock in.', r.jadwal.MASUK) +
     kartuJenis('PULANG', 'Belum clock out / kegiatan', 'Peserta yang sudah masuk tetapi belum clock out atau belum isi kegiatan.', r.jadwal.PULANG) +
-    kartuJenis('REKAP', 'Rekap harian', 'Ringkasan kehadiran hari ini' + (r.rekapTarget ? ' ke ' + esc(r.rekapTarget) : '') + '.', r.jadwal.REKAP) + '</div>';
+    kartuJenis('REKAP', 'Rekap harian', 'Ringkasan kehadiran hari ini' + (r.rekapTarget ? ' ke ' + esc(r.rekapTarget) : '') + '.', r.jadwal.REKAP) +
+    kartuJenis('KEGIATAN', 'Update kegiatan', 'Nama peserta dan kegiatannya, plus yang belum mengisi. Jam diacak tiap hari dalam rentang ' + (r.rentangKegiatan && r.rentangKegiatan.length ? esc(r.rentangKegiatan.join(', ')) : '(mati)') + '; jam hari ini:', r.jadwal.KEGIATAN || []) + '</div>';
   h += '<div class="kartu"><div class="kartu-kepala"><div><h2>Riwayat pengiriman</h2><p>60 terakhir</p></div><button class="btn garis kecil" id="waUji"' + (siap ? '' : ' disabled') + '>' + ik('kirim', 'kecil') + 'Kirim pesan uji</button></div>' +
     '<div class="tabel-wrap"><table class="resp"><thead><tr><th>Waktu</th><th>Jenis</th><th>Jadwal</th><th class="angka">Jumlah</th><th>Hasil</th></tr></thead><tbody>' +
     (r.log.length ? r.log.map(function (x) {
@@ -1080,8 +1110,7 @@ function halAudit() {
 }
 function muatAudit() {
   $('auIsi').innerHTML = memuat();
-  api('audit', { mulai: $('auM').value, selesai: $('auS').value, peran: A.auditPeran }).then(function (r) { A.audit = r; renderAudit(); })
-    .catch(function (e) { $('auIsi').innerHTML = galatKartu(e.message); });
+  baca('audit', { mulai: $('auM').value, selesai: $('auS').value, peran: A.auditPeran }, function (r) { A.audit = r; renderAudit(); }, function (e) { $('auIsi').innerHTML = galatKartu(e.message); });
 }
 var NAMA_HAL = { harian: 'Kehadiran Harian', rekap: 'Rekap Kehadiran', kegiatan: 'Kegiatan Peserta', izin: 'Izin & Sakit', peserta: 'Data Peserta', wa: 'Pengingat WhatsApp', audit: 'Aktivitas Akun', pengaturan: 'Pengaturan' };
 var LABEL_JENIS = {
@@ -1217,7 +1246,7 @@ var SET_GRUP = [
     ['BATASI_RADIUS', 'Tolak absen di luar radius kantor', 'saklar', 'Bila aktif, absen hanya bisa dari dalam radius kantor. Matikan bila peserta ditempatkan di beberapa lokasi.'],
     ['KANTOR_LAT', 'Latitude kantor', 'teks'], ['KANTOR_LNG', 'Longitude kantor', 'teks'], ['RADIUS_METER', 'Radius (meter)', 'angka']] },
   { j: 'WhatsApp (Fonnte)', f: [['WA_AKTIF', 'Aktifkan kirim WhatsApp', 'saklar', 'Saklar utama. Selama mati, tidak ada WA yang dikirim ke grup maupun pribadi, otomatis atau manual.'], ['FONNTE_TOKEN', 'Token Fonnte', 'rahasia'], ['FONNTE_TARGET', 'Target pengingat (ID grup atau nomor)', 'teks'], ['PENGINGAT_MASUK', 'Jam pengingat belum clock in', 'teks'],
-    ['PENGINGAT_PULANG', 'Jam pengingat belum clock out', 'teks'], ['REKAP_HARIAN', 'Jam rekap harian', 'teks'], ['REKAP_TARGET', 'Penerima rekap (kosong = sama dengan target)', 'teks'],
+    ['PENGINGAT_PULANG', 'Jam pengingat belum clock out', 'teks'], ['REKAP_HARIAN', 'Jam rekap harian', 'teks'], ['REKAP_TARGET', 'Penerima rekap (kosong = sama dengan target)', 'teks'], ['JADWAL_KEGIATAN', 'Rentang acak update kegiatan', 'teks'],
     ['PENGINGAT_PRIBADI', 'Juga kirim WA pribadi ke tiap peserta', 'saklar', 'Selain ke grup, kirim ke nomor tiap peserta yang belum lengkap dengan jeda acak 4-9 detik. Lebih efektif, tetapi menambah risiko nomor Fonnte diblokir WhatsApp.'],
     ['KIRIM_JIKA_LENGKAP', 'Tetap kirim walau semua sudah lengkap', 'saklar', 'Bila mati, jadwal pengingat dilewati saat semua peserta sudah lengkap (lebih hemat dan tidak mengganggu).']] }
 ];
@@ -1321,7 +1350,8 @@ function mulaiAplikasi() {
     $('sAvatar').textContent = inisial(r.akun.nama || r.akun.u);
     $('sProgram').textContent = r.program;
     buka(simpan.get('mg_admin_hal') || 'harian');
-    if (isAdmin()) api('izin', { status: 'MENUNGGU' }).then(function (x) { A.menunggu = x.menunggu; renderMenu(); }).catch(function () { });
+    if (isAdmin()) api('izin', { status: 'MENUNGGU', _pra: true }).then(function (x) { CACHE['izin|' + JSON.stringify({ status: 'MENUNGGU' })] = JSON.stringify(x); A.menunggu = x.menunggu; renderMenu(); }).catch(function () { });
+    setTimeout(praMuat, 1500);
   }).catch(function (e) { if (A.token) $('konten').innerHTML = galatKartu(e.message); });
 }
 function keluar(diam) {
