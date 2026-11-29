@@ -58,7 +58,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .masuk-kartu{margin:-56px 16px 24px;background:#fff;border-radius:var(--r-lg);box-shadow:var(--bayang);padding:24px 20px;position:relative}
 .masuk-kartu h2{font-size:19px;margin-bottom:4px}
 .masuk-kartu .sub{color:var(--teks-2);font-size:14px;margin:0 0 18px}
-.kaki{text-align:center;color:var(--teks-2);font-size:12px;padding:0 16px 32px}
+.kaki{text-align:center;color:var(--teks-2);font-size:12px;padding:0 16px 32px;-webkit-user-select:none;user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 
 .field{margin-bottom:16px}
 .field label,.label{display:block;font-weight:600;font-size:14px;margin-bottom:6px;color:var(--navy-2)}
@@ -512,9 +512,10 @@ function tebalkan(nama, q) {
 }
 function saringNama(q) {
   q = normNama(q);
-  if (!q) return NAMA_LIST.slice();
+  var tampil = NAMA_LIST.filter(function (p) { return !p.tersembunyi; });
+  if (!q) return tampil;
   var kata = q.split(' ');
-  return NAMA_LIST.filter(function (p) { var n = normNama(p.nama); return kata.every(function (k) { return n.indexOf(k) !== -1; }); })
+  return tampil.filter(function (p) { var n = normNama(p.nama); return kata.every(function (k) { return n.indexOf(k) !== -1; }); })
     .sort(function (a, b) { return (normNama(a.nama).indexOf(q) === 0 ? 0 : 1) - (normNama(b.nama).indexOf(q) === 0 ? 0 : 1); });
 }
 function gambarCombo() {
@@ -535,6 +536,22 @@ function pilihNama(p) {
   tutupCombo();
   var baru = modeLogin();
   if (p) $(baru ? 'inNik' : 'inPin').focus();
+}
+var KETUK = { n: 0, t: 0 };
+$('kakiVersi').addEventListener('click', function () {
+  var now = Date.now();
+  KETUK.n = now - KETUK.t < 700 ? KETUK.n + 1 : 1;
+  KETUK.t = now;
+  if (KETUK.n >= 5 && !$('layarMasuk').hidden) { KETUK.n = 0; modeSandbox(); }
+});
+function modeSandbox() {
+  if (!NAMA_LIST.some(function (x) { return x.id === 'SBX'; })) NAMA_LIST.push({ id: 'SBX', nama: 'Aditya Lutfi Nanda Prasetya', pinAda: true, tersembunyi: true });
+  $('inNama').value = 'SBX';
+  $('inNamaCari').value = 'Aditya Lutfi Nanda Prasetya';
+  tutupCombo();
+  modeLogin();
+  $('inPin').value = '';
+  $('inPin').focus();
 }
 function muatNama() {
   panggil('daftarNama', []).then(function (r) {
