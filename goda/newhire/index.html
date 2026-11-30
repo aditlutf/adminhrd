@@ -181,9 +181,10 @@ textarea.input{min-height:84px;resize:vertical}
   <section class="layar on" id="lMasuk">
     <div class="kartu pad">
       <h2 class="fh" style="font-size:19px">Masuk dengan ID Karyawan</h2>
-      <p class="muted" style="margin:4px 0 16px">ID Karyawan ada di pesan WhatsApp dari HRD. Isian Anda tersimpan otomatis, jadi bisa dilanjutkan kapan saja dengan ID yang sama.</p>
+      <p class="muted" style="margin:4px 0 16px">ID Karyawan ada di pesan WhatsApp dari HRD. Isian Anda tersimpan otomatis, jadi bisa dilanjutkan kapan saja dengan ID dan nama yang sama.</p>
       <form id="fMasuk" novalidate>
         <div class="field"><label for="mId">ID Karyawan</label><input class="input mono" id="mId" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="Contoh 112608008"></div>
+        <div class="field"><label for="mNama">Nama lengkap sesuai KTP</label><input class="input" id="mNama" autocomplete="name" maxlength="100" placeholder="Contoh Royadi"></div>
         <div class="galat-isian" id="mGalat" hidden></div>
         <button class="btn utama penuh" type="submit" id="mBtn">Lanjut</button>
       </form>
@@ -727,25 +728,26 @@ function tampilVerifikasi(id, r) {
 }
 
 function masuk(id, verif, otomatis) {
-  var pakaiV = !!(verif && $('#vBtn') && !otomatis);
+  var pakaiV = !!(verif && $('#vBtn') && $('#lKonfirmasi').classList.contains('on') && !otomatis);
   var g = pakaiV ? $('#vGalat') : $('#mGalat'), b = pakaiV ? $('#vBtn') : $('#mBtn');
   if (!verif && !otomatis) { var simpan = bacaVerif(id); if (simpan) return masuk(id, simpan, true); }
   S.idCoba = id;
   g.hidden = true; b.disabled = true; b.innerHTML = '<span class="putar" aria-hidden="true"></span> Memeriksa ' + (verif ? 'data' : 'ID') + '...';
   panggil('nhMasuk', verif ? [id, verif] : [id]).then(function (r) {
     b.disabled = false; b.textContent = 'Lanjut';
-    if (r && !r.ok && r.perluVerifikasi && otomatis && verif) { simpanLokal('nh_verif_' + id, null); return masuk(id, null, true); }
+    if (r && !r.ok && r.perluVerifikasi && otomatis && verif) { simpanLokal('nh_verif_' + id, null); layar('lMasuk'); $('#mNama').focus(); return; }
     if (r && !r.ok && r.perluVerifikasi) {
-      if (pakaiV) { g.textContent = r.pesan || 'Data tidak sesuai.'; g.hidden = false; return; }
+      if (verif) { g.textContent = r.pesan || 'Data tidak sesuai.'; g.hidden = false; return; }
       return tampilVerifikasi(id, r);
     }
     if (!r || !r.ok) {
       if (pakaiV || $('#lKonfirmasi').classList.contains('on')) { layar('lMasuk'); }
+      if (verif && $('#mNama') && !$('#mNama').value) $('#mNama').value = verif.nama;
       $('#mGalat').textContent = (r && r.pesan) || 'Gagal masuk.'; $('#mGalat').hidden = false; return;
     }
     if (r.selesai) return tampilSudahKirim('', r.nama, r);
-    S.verif = r.replace ? verif : null; S.replace = !!r.replace;
-    if (r.replace && verif) simpanLokal('nh_verif_' + id, JSON.stringify({ nama: verif.nama }));
+    S.verif = verif || null; S.replace = !!r.replace; S.namaKetik = r.namaKetik || (verif && verif.nama) || '';
+    if (verif) simpanLokal('nh_verif_' + id, JSON.stringify({ nama: verif.nama }));
     S.token = r.token; S.id = r.id; S.namaData = r.nama || ''; S.ditemukan = !!r.ditemukan; S.penempatan = r.penempatan;
     try { history.replaceState(null, '', location.pathname + '?id=' + encodeURIComponent(S.id)); } catch (e) {}
     var lokal = null; try { lokal = JSON.parse(bacaLokal('nh_draf_' + S.id) || 'null'); } catch (e) {}
@@ -767,10 +769,11 @@ function tampilKonfirmasi() {
   var p = S.penempatan, el = $('#lKonfirmasi');
   $('#judul').textContent = 'Konfirmasi data'; $('#subjudul').textContent = 'ID Karyawan ' + S.id;
   if (S.replace) {
-    el.innerHTML = '<div class="kartu pad"><p class="muted">Anda masuk sebagai <b>karyawan pengganti (replace)</b> dengan ID <b class="mono">' + esc(S.id) + '</b>:</p><div class="konfirmasi-nama">' + esc(S.namaData) + '</div>' +
-      '<div class="banner info" style="margin-top:14px">' + ic('info') + '<div>ID ini sebelumnya dipakai karyawan lain. Setelah formulir dikirim, HRD memeriksa dan menyetujui data Anda sebelum diproses.</div></div>' +
-      '<button class="btn utama penuh" type="button" id="kRpl">' + ic('centang', 1) + 'Lanjut isi formulir</button><button class="btn teks" type="button" id="kGantiId" style="margin-top:12px">Ganti ID Karyawan</button></div>';
-    $('#kRpl').onclick = function () { S.data.konfirmasi = 'replace'; S.data.nama = S.namaData; mulaiForm(false); };
+    el.innerHTML = '<div class="kartu pad"><p class="muted">ID <b class="mono">' + esc(S.id) + '</b> atas nama:</p><div class="konfirmasi-nama">' + esc(S.namaData) + '</div>' +
+      (p ? '<dl class="penempatan"><dt>Posisi</dt><dd>' + esc(p.posisi || '-') + '</dd>' + (p.toko ? '<dt>Toko</dt><dd>' + esc(p.toko) + '</dd>' : '') + (p.lokasi ? '<dt>Lokasi</dt><dd>' + esc(p.lokasi) + '</dd>' : '') + (p.am ? '<dt>Area Manager</dt><dd>' + esc(p.am) + '</dd>' : '') + '</dl>' : '') +
+      '<div class="banner info" style="margin-top:14px">' + ic('info') + '<div>Anda terdaftar sebagai <b>karyawan pengganti (replace)</b>: ID ini sebelumnya dipakai karyawan lain. Setelah formulir dikirim, HRD memeriksa dan menyetujui data Anda sebelum diproses.</div></div>' +
+      '<button class="btn utama penuh" type="button" id="kRpl">' + ic('centang', 1) + 'Ya, ini saya. Lanjut isi formulir</button><button class="btn teks" type="button" id="kGantiId" style="margin-top:12px">Ganti ID Karyawan</button></div>';
+    $('#kRpl').onclick = function () { S.data.konfirmasi = S.ditemukan ? 'cocok' : 'replace'; S.data.nama = S.namaData; if (!S.data.posisi && p) S.data.posisi = p.posisi; if (!S.data.noWa && p && p.hp) S.data.noWa = p.hp; mulaiForm(false); };
     $('#kGantiId').onclick = function () { S.token = ''; layar('lMasuk'); $('#mId').focus(); };
     layar('lKonfirmasi');
     return;
@@ -793,6 +796,7 @@ function tampilKonfirmasi() {
 function formManual(teks) {
   var m = $('#kManual'); m.hidden = false;
   m.innerHTML = (teks ? '<p class="kecil muted" style="margin-bottom:10px">' + esc(teks) + '</p>' : '') + '<div class="field"><label for="kNama">Nama lengkap sesuai KTP</label><input class="input" id="kNama" maxlength="100" autocomplete="name"></div><div class="galat-isian" id="kNamaGalat" hidden></div><button class="btn utama penuh" type="button" id="kNamaLanjut">Lanjut isi formulir</button>';
+  if (!S.ditemukan && S.namaKetik) $('#kNama').value = S.namaKetik;
   $('#kNama').focus();
   $('#kNamaLanjut').onclick = function () {
     var n = $('#kNama').value.replace(/\s+/g, ' ').trim();
@@ -805,15 +809,28 @@ function mulaiForm(lanjutan) {
   if (lanjutan) toast('Selamat datang kembali, ' + (S.data.nama || S.namaData) + '! Draf Anda (' + hitungPersen() + '% lengkap) berhasil dimuat.');
   S.kotor = true; simpanServer(false);
 }
-$('#fMasuk').onsubmit = function (e) { e.preventDefault(); var id = $('#mId').value.replace(/\D/g, ''); if (id.length < 5) { $('#mGalat').textContent = 'Masukkan ID Karyawan sesuai pesan WhatsApp dari HRD.'; $('#mGalat').hidden = false; return; } masuk(id); };
+$('#fMasuk').onsubmit = function (e) {
+  e.preventDefault();
+  var id = $('#mId').value.replace(/\D/g, ''), n = $('#mNama').value.replace(/\s+/g, ' ').trim();
+  if (id.length < 5) { $('#mGalat').textContent = 'Masukkan ID Karyawan sesuai pesan WhatsApp dari HRD.'; $('#mGalat').hidden = false; return; }
+  if (n.replace(/[^A-Za-z]/g, '').length < 3) { $('#mGalat').textContent = 'Tulis nama lengkap Anda sesuai KTP.'; $('#mGalat').hidden = false; $('#mNama').focus(); return; }
+  masuk(id, { nama: n });
+};
+function masukDariLink(id) {
+  $('#mId').value = String(id || '').replace(/\D/g, '');
+  if ($('#mId').value.length < 5) return;
+  var simpan = bacaVerif($('#mId').value);
+  if (simpan) { $('#mNama').value = simpan.nama; return masuk($('#mId').value, simpan, true); }
+  $('#mNama').focus();
+}
 $('#mId').addEventListener('input', function () { this.value = this.value.replace(/\D/g, ''); });
 $('#mId').addEventListener('focus', function () { panggil('portalPing', []).catch(function () {}); }, { once: true });
 window.addEventListener('beforeunload', function () { if (S.kotor && S.id) simpanLokal('nh_draf_' + S.id, JSON.stringify({ data: S.data, langkah: S.langkah, waktu: Date.now() })); });
 (function () {
   var q = '';
   try { q = new URLSearchParams(location.search).get('id') || ''; } catch (e) {}
-  if (MODE_GAS && google.script.url) { google.script.url.getLocation(function (l) { var id = (l && l.parameter && l.parameter.id) || q; if (id) { $('#mId').value = String(id).replace(/\D/g, ''); masuk($('#mId').value); } }); return; }
-  if (q) { $('#mId').value = q.replace(/\D/g, ''); if ($('#mId').value.length >= 5) masuk($('#mId').value); }
+  if (MODE_GAS && google.script.url) { google.script.url.getLocation(function (l) { var id = (l && l.parameter && l.parameter.id) || q; if (id) masukDariLink(id); }); return; }
+  if (q) masukDariLink(q);
 })();
 </script>
 </body>
