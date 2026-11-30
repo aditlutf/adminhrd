@@ -214,7 +214,7 @@ var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Ag
 var BINTANG = '\u002a';
 var HUB = ['Ayah', 'Ibu', 'Suami', 'Istri', 'Anak', 'Kakak', 'Adik', 'Saudara', 'Lainnya'];
 var BERKAS = { foto: ['Pas foto', 'Foto formal terbaru, wajah terlihat jelas. Otomatis diperkecil agar pas di CV.'], ktp: ['Foto KTP', 'Foto KTP asli, semua tulisan terbaca.'], kk: ['Kartu Keluarga (KK)', 'Foto atau PDF Kartu Keluarga.'], rek: ['Bukti rekening Mandiri', 'Screenshot Livin’ by Mandiri atau foto buku tabungan yang menampilkan nomor & nama.'] };
-var S = { token: '', id: '', namaData: '', ditemukan: false, penempatan: null, data: { kel: [{}, {}, {}] }, berkas: {}, ketik: {}, langkah: 0, kotor: false, simpanTerakhir: '', sibukKirim: false };
+var S = { token: '', id: '', namaData: '', ditemukan: false, penempatan: null, verif: null, replace: false, data: { kel: [{}, {}, {}] }, berkas: {}, ketik: {}, langkah: 0, kotor: false, simpanTerakhir: '', sibukKirim: false };
 
 function $(s, el) { return (el || document).querySelector(s); }
 function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
@@ -243,7 +243,7 @@ function panggil(fn, args) {
 function api(aksi, data, ulang) {
   return panggil('nhApi', [S.token, aksi, data || {}]).then(function (r) {
     if (r && r.selesai) { tampilSudahKirim(r.pesan); throw new Error(r.pesan || 'Formulir sudah dikirim.'); }
-    if (r && r.sesiHabis && !ulang && S.id) return panggil('nhMasuk', [S.id]).then(function (m) { if (!m || !m.ok || !m.token) throw new Error(r.pesan); S.token = m.token; return api(aksi, data, true); });
+    if (r && r.sesiHabis && !ulang && S.id) return panggil('nhMasuk', S.verif ? [S.id, S.verif] : [S.id]).then(function (m) { if (!m || !m.ok || !m.token) throw new Error(r.pesan); S.token = m.token; return api(aksi, data, true); });
     if (!r || !r.ok) throw new Error(r && r.pesan ? r.pesan : 'Server tidak memberi jawaban.');
     return r.data;
   });
@@ -681,35 +681,71 @@ function kirim() {
   api('kirim', { data: S.data }).then(function (r) {
     prosesSelesai(); S.sibukKirim = false;
     simpanLokal('nh_draf_' + S.id, null);
-    tampilSelesai(r.nama || S.data.nama, r.ditahan);
+    tampilSelesai(r.nama || S.data.nama, r.ditahan, r.replace);
   }).catch(function (e) {
     clearInterval(_pT); $('#tirai').hidden = true; S.sibukKirim = false;
     if (!$('#lSelesai').classList.contains('on')) toast(e.message, 'bad');
   });
 }
 function layar(id) { $$('.layar').forEach(function (s) { s.classList.toggle('on', s.id === id); }); $('#kaki').hidden = id !== 'lForm'; $('#kemajuan').hidden = id !== 'lForm'; window.scrollTo(0, 0); }
-function tampilSelesai(nama, ditahan) {
+function tampilSelesai(nama, ditahan, replace) {
   $('#judul').textContent = 'Formulir terkirim'; $('#subjudul').textContent = 'Terima kasih';
   $('#lSelesai').innerHTML = '<div class="kartu pad" style="text-align:center"><div class="selesai-ikon">' + ic('centang') + '</div><h2 class="fh" style="font-size:21px">Terima kasih, ' + esc(nama) + '!</h2>' +
     '<p class="muted" style="margin:8px 0 16px">Formulir Anda sudah diterima HRD. Instruksi langkah berikutnya akan dikirimkan oleh HRD melalui <b>WhatsApp</b> ke nomor yang Anda daftarkan. Mohon pastikan nomor tersebut tetap aktif.</p>' +
-    (ditahan ? '<div class="banner warn" style="text-align:left">' + ic('awas') + '<div>Nama yang Anda isi berbeda dengan data HRD untuk ID ini, jadi data Anda <b>dicek HRD terlebih dahulu</b> sebelum diproses. HRD akan menghubungi Anda bila ada yang perlu diperbaiki.</div></div>' : '') +
+    (ditahan ? '<div class="banner warn" style="text-align:left">' + ic('awas') + '<div>' + (replace ? 'Anda terdaftar sebagai <b>karyawan pengganti (replace)</b> dengan ID yang sama dengan karyawan sebelumnya, jadi data Anda <b>diperiksa HRD terlebih dahulu</b> sebelum diproses.' : 'Nama yang Anda isi berbeda dengan data HRD untuk ID ini, jadi data Anda <b>dicek HRD terlebih dahulu</b> sebelum diproses.') + ' HRD akan menghubungi Anda bila ada yang perlu diperbaiki.</div></div>' : '') +
     '<div class="banner ok" style="text-align:left;margin:0">' + ic('centang') + '<div>Halaman ini sudah boleh ditutup.</div></div></div>';
   layar('lSelesai');
 }
-function tampilSudahKirim(pesan, nama) {
+function tampilSudahKirim(pesan, nama, r) {
   $('#judul').textContent = 'Formulir sudah dikirim'; $('#subjudul').textContent = 'ID ini sudah selesai mengisi formulir';
+  var bisaRpl = r && r.bisaReplace && S.idCoba;
   $('#lSelesai').innerHTML = '<div class="kartu pad" style="text-align:center"><div class="selesai-ikon">' + ic('centang') + '</div><h2 class="fh" style="font-size:20px">' + (nama ? 'Halo, ' + esc(nama) + '. ' : '') + 'Formulir Anda sudah kami terima</h2>' +
-    '<p class="muted" style="margin:8px 0 0">Formulir untuk ID ini sudah dikirim, sehingga link ini tidak dapat digunakan lagi. Instruksi selanjutnya akan dikirimkan oleh HRD melalui <b>WhatsApp</b>. Bila ada data yang perlu diperbaiki, silakan hubungi HRD.</p></div>';
+    '<p class="muted" style="margin:8px 0 0">Formulir untuk ID ini sudah dikirim, sehingga link ini tidak dapat digunakan lagi. Instruksi selanjutnya akan dikirimkan oleh HRD melalui <b>WhatsApp</b>. Bila ada data yang perlu diperbaiki, silakan hubungi HRD.</p>' +
+    (r && r.replace && r.ditahan ? '<div class="banner warn" style="text-align:left;margin:14px 0 0">' + ic('awas') + '<div>Anda terdaftar sebagai <b>karyawan pengganti (replace)</b>. Data Anda sedang diperiksa HRD.</div></div>' : '') +
+    (bisaRpl ? '<div style="border-top:1px solid var(--line);margin-top:16px;padding-top:14px;text-align:left"><p class="kecil muted" style="margin-bottom:10px">Nama di atas bukan Anda? Bila Anda <b>karyawan pengganti (replace)</b> yang diberi ID yang sama oleh HRD, masuk dengan nama lengkap Anda.</p><button class="btn garis penuh" type="button" id="sRpl">Saya karyawan pengganti (replace)</button></div>' : '') + '</div>';
+  if (bisaRpl) $('#sRpl').onclick = function () { tampilVerifikasi(S.idCoba, { pesan: 'Isi nama lengkap Anda sesuai KTP. HRD memeriksa data Anda sebelum diproses.' }); };
   layar('lSelesai');
 }
 
-function masuk(id) {
-  var g = $('#mGalat'), b = $('#mBtn');
-  g.hidden = true; b.disabled = true; b.innerHTML = '<span class="putar" aria-hidden="true"></span> Memeriksa ID...';
-  panggil('nhMasuk', [id]).then(function (r) {
+function bacaVerif(id) { try { var v = JSON.parse(bacaLokal('nh_verif_' + id) || 'null'); return v && v.nama ? { nama: v.nama } : null; } catch (e) { return null; } }
+function tampilVerifikasi(id, r) {
+  var el = $('#lKonfirmasi'), lama = bacaVerif(id) || {};
+  $('#judul').textContent = 'Verifikasi karyawan'; $('#subjudul').textContent = 'ID Karyawan ' + id;
+  el.innerHTML = '<div class="kartu pad"><div class="banner warn">' + ic('awas') + '<div>' + esc((r && r.pesan) || '') + '</div></div>' +
+    '<form id="fVerif" novalidate><div class="field"><label for="vNama">Nama lengkap sesuai KTP</label><input class="input" id="vNama" maxlength="100" autocomplete="name" value="' + esc(lama.nama || '') + '"></div>' +
+    '<div class="galat-isian" id="vGalat" hidden></div><button class="btn utama penuh" type="submit" id="vBtn">Lanjut</button></form>' +
+    '<button class="btn teks" type="button" id="vGantiId" style="margin-top:12px">Ganti ID Karyawan</button></div>';
+  $('#vGantiId').onclick = function () { S.token = ''; layar('lMasuk'); $('#mId').focus(); };
+  $('#fVerif').onsubmit = function (e) {
+    e.preventDefault();
+    var n = $('#vNama').value.replace(/\s+/g, ' ').trim(), g = $('#vGalat');
+    if (n.replace(/[^A-Za-z]/g, '').length < 3) { g.textContent = 'Tulis nama lengkap sesuai KTP.'; g.hidden = false; return; }
+    masuk(id, { nama: n });
+  };
+  layar('lKonfirmasi');
+  if (!lama.nama) $('#vNama').focus();
+}
+
+function masuk(id, verif, otomatis) {
+  var pakaiV = !!(verif && $('#vBtn') && !otomatis);
+  var g = pakaiV ? $('#vGalat') : $('#mGalat'), b = pakaiV ? $('#vBtn') : $('#mBtn');
+  if (!verif && !otomatis) { var simpan = bacaVerif(id); if (simpan) return masuk(id, simpan, true); }
+  S.idCoba = id;
+  g.hidden = true; b.disabled = true; b.innerHTML = '<span class="putar" aria-hidden="true"></span> Memeriksa ' + (verif ? 'data' : 'ID') + '...';
+  panggil('nhMasuk', verif ? [id, verif] : [id]).then(function (r) {
     b.disabled = false; b.textContent = 'Lanjut';
-    if (!r || !r.ok) { g.textContent = (r && r.pesan) || 'Gagal masuk.'; g.hidden = false; return; }
-    if (r.selesai) return tampilSudahKirim('', r.nama);
+    if (r && !r.ok && r.perluVerifikasi && otomatis && verif) { simpanLokal('nh_verif_' + id, null); return masuk(id, null, true); }
+    if (r && !r.ok && r.perluVerifikasi) {
+      if (pakaiV) { g.textContent = r.pesan || 'Data tidak sesuai.'; g.hidden = false; return; }
+      return tampilVerifikasi(id, r);
+    }
+    if (!r || !r.ok) {
+      if (pakaiV || $('#lKonfirmasi').classList.contains('on')) { layar('lMasuk'); }
+      $('#mGalat').textContent = (r && r.pesan) || 'Gagal masuk.'; $('#mGalat').hidden = false; return;
+    }
+    if (r.selesai) return tampilSudahKirim('', r.nama, r);
+    S.verif = r.replace ? verif : null; S.replace = !!r.replace;
+    if (r.replace && verif) simpanLokal('nh_verif_' + id, JSON.stringify({ nama: verif.nama }));
     S.token = r.token; S.id = r.id; S.namaData = r.nama || ''; S.ditemukan = !!r.ditemukan; S.penempatan = r.penempatan;
     try { history.replaceState(null, '', location.pathname + '?id=' + encodeURIComponent(S.id)); } catch (e) {}
     var lokal = null; try { lokal = JSON.parse(bacaLokal('nh_draf_' + S.id) || 'null'); } catch (e) {}
@@ -730,6 +766,15 @@ function waktuServer(s) { var m = String(s || '').match(/^(\d{2})\/(\d{2})\/(\d{
 function tampilKonfirmasi() {
   var p = S.penempatan, el = $('#lKonfirmasi');
   $('#judul').textContent = 'Konfirmasi data'; $('#subjudul').textContent = 'ID Karyawan ' + S.id;
+  if (S.replace) {
+    el.innerHTML = '<div class="kartu pad"><p class="muted">Anda masuk sebagai <b>karyawan pengganti (replace)</b> dengan ID <b class="mono">' + esc(S.id) + '</b>:</p><div class="konfirmasi-nama">' + esc(S.namaData) + '</div>' +
+      '<div class="banner info" style="margin-top:14px">' + ic('info') + '<div>ID ini sebelumnya dipakai karyawan lain. Setelah formulir dikirim, HRD memeriksa dan menyetujui data Anda sebelum diproses.</div></div>' +
+      '<button class="btn utama penuh" type="button" id="kRpl">' + ic('centang', 1) + 'Lanjut isi formulir</button><button class="btn teks" type="button" id="kGantiId" style="margin-top:12px">Ganti ID Karyawan</button></div>';
+    $('#kRpl').onclick = function () { S.data.konfirmasi = 'replace'; S.data.nama = S.namaData; mulaiForm(false); };
+    $('#kGantiId').onclick = function () { S.token = ''; layar('lMasuk'); $('#mId').focus(); };
+    layar('lKonfirmasi');
+    return;
+  }
   if (S.ditemukan) {
     el.innerHTML = '<div class="kartu pad"><p class="muted">ID <b class="mono">' + esc(S.id) + '</b> terdaftar atas nama:</p><div class="konfirmasi-nama">' + esc(S.namaData) + '</div>' +
       (p ? '<dl class="penempatan"><dt>Posisi</dt><dd>' + esc(p.posisi || '-') + '</dd>' + (p.toko ? '<dt>Toko</dt><dd>' + esc(p.toko) + '</dd>' : '') + (p.lokasi ? '<dt>Lokasi</dt><dd>' + esc(p.lokasi) + '</dd>' : '') + (p.am ? '<dt>Area Manager</dt><dd>' + esc(p.am) + '</dd>' : '') + '</dl>' : '') +
