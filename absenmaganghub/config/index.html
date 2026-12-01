@@ -231,7 +231,7 @@ tr.bisa-buka[aria-expanded="true"] td{background:var(--tint)}
 .pin-tampil{font-family:ui-monospace,Consolas,monospace;font-size:16px;font-weight:700;letter-spacing:.25em;color:var(--navy);background:var(--tint);border-radius:6px;padding:4px 8px}
 .tanda-hd{font-size:10px;font-weight:700;background:var(--navy);color:#fff;border-radius:4px;padding:1px 4px;margin-left:4px}
 .lb-foto{background:#0B0C2E;flex:1;min-height:240px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
-.lb-foto img{max-width:100%;max-height:60vh;width:auto;height:auto;object-fit:contain;display:block;-webkit-user-drag:none;user-select:none}
+.lb-foto img{width:100%;max-width:100%;max-height:60vh;height:auto;object-fit:contain;display:block;-webkit-user-drag:none;user-select:none}
 .lb-atas,.lb-info{flex-shrink:0}
 .lb-info{padding:12px 18px;font-size:13px;color:var(--teks-2);display:flex;gap:14px;flex-wrap:wrap;align-items:center}
 
@@ -701,10 +701,17 @@ function lbKirim(keepalive) {
 }
 function pasLb() {
   if ($('lb').hidden) return;
-  var atas = document.querySelector('#lb .lb-atas'), sisa = window.innerHeight - 32 - (atas ? atas.offsetHeight : 0) - $('lbInfo').offsetHeight;
-  $('lbImg').style.maxHeight = Math.max(200, sisa) + 'px';
+  var img = $('lbImg'), kotak = document.querySelector('#lb .lb-kotak'), atas = document.querySelector('#lb .lb-atas');
+  var nw = img.naturalWidth, nh = img.naturalHeight, maksW = Math.min(520, window.innerWidth - 32);
+  for (var i = 0; i < 3; i++) {
+    var sisa = Math.max(200, window.innerHeight - 32 - (atas ? atas.offsetHeight : 0) - $('lbInfo').offsetHeight);
+    img.style.maxHeight = sisa + 'px';
+    if (!nw || !nh) return;
+    kotak.style.width = Math.round(Math.max(Math.min(maksW, 300), Math.min(maksW, nw * sisa / nh))) + 'px';
+  }
 }
 window.addEventListener('resize', pasLb);
+$('lbImg').addEventListener('load', pasLb);
 function infoWajah(w) {
   w = String(w || '');
   if (!w || w === 'NONAKTIF') return '';
@@ -713,6 +720,7 @@ function infoWajah(w) {
   return '<span class="lb-alamat"><span class="chip warn">Tanpa cek wajah</span> <small>' + esc(p.slice(1).join(' ')) + '</small></span>';
 }
 function bukaFoto(kunci, jenis) {
+  document.querySelector('#lb .lb-kotak').style.width = '';
   $('lbImg').removeAttribute('src');
   $('lbImg').alt = '';
   $('lbSpin').hidden = false;
