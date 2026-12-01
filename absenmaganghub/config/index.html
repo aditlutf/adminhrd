@@ -231,7 +231,8 @@ tr.bisa-buka[aria-expanded="true"] td{background:var(--tint)}
 .pin-tampil{font-family:ui-monospace,Consolas,monospace;font-size:16px;font-weight:700;letter-spacing:.25em;color:var(--navy);background:var(--tint);border-radius:6px;padding:4px 8px}
 .tanda-hd{font-size:10px;font-weight:700;background:var(--navy);color:#fff;border-radius:4px;padding:1px 4px;margin-left:4px}
 .lb-foto{background:#0B0C2E;flex:1;min-height:240px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
-.lb-foto img{max-width:100%;max-height:74vh;object-fit:contain;display:block;-webkit-user-drag:none;user-select:none}
+.lb-foto img{max-width:100%;max-height:60vh;width:auto;height:auto;object-fit:contain;display:block;-webkit-user-drag:none;user-select:none}
+.lb-atas,.lb-info{flex-shrink:0}
 .lb-info{padding:12px 18px;font-size:13px;color:var(--teks-2);display:flex;gap:14px;flex-wrap:wrap;align-items:center}
 
 /* Modal, toast, sibuk */
@@ -638,8 +639,8 @@ function renderHarian() {
     if (a && a.latMasuk) lok.push(tautPeta(a.latMasuk, a.lngMasuk, 'Masuk', a.jarakMasuk, a.alamatMasuk));
     if (a && a.latPulang) lok.push(tautPeta(a.latPulang, a.lngPulang, 'Pulang', a.jarakPulang, a.alamatPulang));
     var foto = a && (a.fotoMasuk || a.fotoPulang) ? '<div class="foto-btns">' +
-      (a.fotoMasuk ? '<button class="btn garis kecil" data-foto="' + esc(a.kunci) + '" data-jenis="MASUK" aria-label="Lihat foto clock in ' + esc(b.nama) + '">' + ik('gambar', 'kecil') + 'Masuk' + (a.hdMasuk ? '<span class="tanda-hd">HD</span>' : '') + '</button>' : '') +
-      (a.fotoPulang ? '<button class="btn garis kecil" data-foto="' + esc(a.kunci) + '" data-jenis="PULANG" aria-label="Lihat foto clock out ' + esc(b.nama) + '">' + ik('gambar', 'kecil') + 'Pulang' + (a.hdPulang ? '<span class="tanda-hd">HD</span>' : '') + '</button>' : '') + '</div>' +
+      (a.fotoMasuk ? '<button class="btn garis kecil" data-foto="' + esc(a.kunci) + '" data-jenis="MASUK" aria-label="Lihat foto clock in ' + esc(b.nama) + '">' + ik('gambar', 'kecil') + 'Masuk</button>' : '') +
+      (a.fotoPulang ? '<button class="btn garis kecil" data-foto="' + esc(a.kunci) + '" data-jenis="PULANG" aria-label="Lihat foto clock out ' + esc(b.nama) + '">' + ik('gambar', 'kecil') + 'Pulang</button>' : '') + '</div>' +
       (/^TANPA CEK/.test(a.wajahMasuk || '') || /^TANPA CEK/.test(a.wajahPulang || '') ? '<span class="chip warn" style="margin-top:6px">Tanpa cek wajah' +
         (/^TANPA CEK/.test(a.wajahMasuk || '') && /^TANPA CEK/.test(a.wajahPulang || '') ? '' : /^TANPA CEK/.test(a.wajahMasuk || '') ? ' (masuk)' : ' (pulang)') + '</span>' : '') : '<span class="redup">-</span>';
     var keg = b.kegiatan.length ? '<button class="btn garis kecil" data-keg="' + i + '" aria-expanded="false">' + b.kegiatan.length + ' kegiatan</button>' : '<span class="redup">' + (a && a.masuk ? 'Belum diisi' : '-') + '</span>';
@@ -698,6 +699,12 @@ function lbKirim(keepalive) {
   lbHitung();
   if (LB.viewId) api('fotoDurasi', { viewId: LB.viewId, detik: Math.round(LB.total / 1000) }, keepalive).catch(function () { });
 }
+function pasLb() {
+  if ($('lb').hidden) return;
+  var atas = document.querySelector('#lb .lb-atas'), sisa = window.innerHeight - 32 - (atas ? atas.offsetHeight : 0) - $('lbInfo').offsetHeight;
+  $('lbImg').style.maxHeight = Math.max(200, sisa) + 'px';
+}
+window.addEventListener('resize', pasLb);
 function infoWajah(w) {
   w = String(w || '');
   if (!w || w === 'NONAKTIF') return '';
@@ -738,6 +745,7 @@ function bukaFoto(kunci, jenis) {
         ik('pin', 'kecil') + ' ' + esc(r.lat) + ', ' + esc(r.lng) + '</a>' : '<span>Tanpa lokasi</span>') +
       (r.jarak !== '' ? '<span>' + fmtJarak(r.jarak) + ' dari kantor</span>' : '') + (r.akurasi ? '<span>akurasi ' + esc(r.akurasi) + ' m</span>' : '') +
       (r.alamat ? '<span class="lb-alamat">' + esc(r.alamat) + '</span>' : '') + infoWajah(r.wajah);
+    pasLb();
   }).catch(function (e) { tutupFoto(); toast(e.message, 'galat'); });
 }
 function tutupFoto() {
@@ -1145,7 +1153,7 @@ var NAMA_HAL = { harian: 'Kehadiran Harian', rekap: 'Rekap Kehadiran', kegiatan:
 var LABEL_JENIS = {
   'BUKA PANEL': 'Membuka panel', 'HALAMAN': 'Di halaman', 'LIHAT KEHADIRAN HARIAN': 'Melihat kehadiran harian', 'LIHAT REKAP': 'Melihat rekap', 'LIHAT KEGIATAN': 'Melihat kegiatan',
   'LIHAT IZIN': 'Melihat izin', 'LIHAT DATA PESERTA': 'Melihat data peserta', 'LIHAT FOTO': 'Membuka foto', 'BUKA KEGIATAN': 'Membuka kegiatan peserta', 'BUKA PETA': 'Membuka peta lokasi',
-  'CARI': 'Mencari', 'FILTER': 'Memakai filter', 'UNDUH CSV': 'Mengunduh data', 'UNDUH FOTO': 'Mengunduh foto HD', 'LIHAT PIN': 'Melihat PIN', 'RESET PIN': 'Reset PIN', 'LOGOUT': 'Keluar', 'COBA AKSES ADMIN': 'Mencoba fungsi admin'
+  'CARI': 'Mencari', 'FILTER': 'Memakai filter', 'UNDUH CSV': 'Mengunduh data', 'UNDUH FOTO': 'Mengunduh foto', 'LIHAT PIN': 'Melihat PIN', 'RESET PIN': 'Reset PIN', 'LOGOUT': 'Keluar', 'COBA AKSES ADMIN': 'Mencoba fungsi admin'
 };
 function labelJenis(j) { return LABEL_JENIS[j] || (j.charAt(0) + j.slice(1).toLowerCase()); }
 var SKALA = ['#DDE0FB', '#B4B9F4', '#868CEC', '#5A5FE3', '#2E2EC2'];
