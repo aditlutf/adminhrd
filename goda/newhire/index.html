@@ -184,7 +184,7 @@ textarea.input{min-height:84px;resize:vertical}
       <p class="muted" style="margin:4px 0 16px">ID Karyawan ada di pesan WhatsApp dari HRD. Isian Anda tersimpan otomatis, jadi bisa dilanjutkan kapan saja dengan ID dan nama yang sama.</p>
       <form id="fMasuk" novalidate>
         <div class="field"><label for="mId">ID Karyawan</label><input class="input mono" id="mId" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="Contoh 112608008"></div>
-        <div class="field"><label for="mNama">Nama lengkap sesuai KTP</label><input class="input" id="mNama" autocomplete="name" maxlength="100" placeholder="Contoh Royadi"></div>
+        <div class="field"><label for="mNama">Nama lengkap sesuai KTP</label><input class="input" id="mNama" autocomplete="name" maxlength="100" placeholder="Tulis sesuai KTP"></div>
         <div class="galat-isian" id="mGalat" hidden></div>
         <button class="btn utama penuh" type="submit" id="mBtn">Lanjut</button>
       </form>
@@ -318,7 +318,7 @@ var LANGKAH = [
     { berkas: 'rek', jika: punyaMandiri },
     { k: 'rekBca', l: 'Nomor rekening BCA', t: 'angka', w: 0, max: 20, bantu: 'Boleh dikosongkan.' }
   ] },
-  { judul: 'Unggah berkas', sub: 'Pas foto, KTP, dan Kartu Keluarga', berkasLangkah: true },
+  { judul: 'Unggah berkas', sub: 'Pas foto, KTP, dan Kartu Keluarga (tidak wajib)', berkasLangkah: true },
   { judul: 'Periksa & kirim', sub: 'Pastikan semua data sudah benar', ringkasan: true }
 ];
 function kerja(d) { return ya(d.kerjaAda); }
@@ -389,7 +389,7 @@ function pasangKota(inp) {
 }
 
 function isianAktif(i) { var L = LANGKAH[i]; return (L.isian || []).filter(function (f) { return f.k && (!f.jika || f.jika(S.data)); }); }
-function berkasWajib() { var w = ['foto', 'ktp', 'kk']; if (!ya(S.data.belumMandiri)) w.push('rek'); return w; }
+function berkasWajib() { return []; }
 function hitungPersen() {
   var total = 0, isi = 0, d = S.data;
   LANGKAH.forEach(function (L, i) { isianAktif(i).forEach(function (f) { if (!f.w) return; total++; if (String(d[f.k] || '').trim()) isi++; }); });
@@ -422,7 +422,6 @@ function periksaLangkah(i) {
     var namaK = { sd: 'sdNama', smp: 'smpNama', sma: 'smaNama', pt: 'ptNama', k1: 'k1Perusahaan', k2: 'k2Perusahaan' }[f.tahun];
     var e = galatTahun(f.tahun, d, !!f.w || !!d[namaK]); if (e) g[f.tahun + 'Tahun'] = e;
   });
-  (L.isian || []).forEach(function (f) { if (f.berkas && (!f.jika || f.jika(d)) && !(S.berkas[f.berkas] && S.berkas[f.berkas].ada)) g['berkas_' + f.berkas] = 'Wajib diunggah.'; });
   if (L.cekLangkah) { var e2 = L.cekLangkah(d); if (e2) g._langkah = e2; }
   if (L.keluarga) {
     (d.kel || []).forEach(function (a, n) {
@@ -436,7 +435,6 @@ function periksaLangkah(i) {
       }
     });
   }
-  if (L.berkasLangkah) BERKAS_UNGGAH.forEach(function (j) { if (!S.berkas[j] || !S.berkas[j].ada) g['berkas_' + j] = 'Wajib diunggah.'; });
   if (L.ringkasan) {
     if (!ya(d.setuju1)) g.setuju1 = 'Wajib dicentang.';
     if (!ya(d.setuju2)) g.setuju2 = 'Wajib dicentang.';
@@ -503,7 +501,7 @@ function htmlSatuBerkas(j, g, wj) {
 }
 function htmlBerkas(g) {
   return '<div class="banner info">' + ic('info') + '<div>Berkas tersimpan di Google Drive HRD (tidak dibagikan publik). Foto otomatis diperkecil agar unggah cepat dan pas di CV. <b>Kesulitan mengunggah?</b> Kirim foto berkas ke HRD lewat WhatsApp; setelah HRD mengunggahkannya, berkas otomatis muncul di sini.</div></div>' +
-    BERKAS_UNGGAH.map(function (j) { return htmlSatuBerkas(j, g, true); }).join('');
+    BERKAS_UNGGAH.map(function (j) { return htmlSatuBerkas(j, g, false); }).join('');
 }
 function teksNilai(k) {
   var d = S.data, v = d[k];
@@ -550,7 +548,7 @@ function render(g) {
     if (f.jika && !f.jika(S.data)) return;
     if (f.blok) h += '<section class="blok' + (f.redup && f.redup(S.data) ? ' redup' : '') + '"><div class="blok-judul"><span class="tag">' + esc(f.tag) + '</span>' + esc(f.blok) + (f.redup && f.redup(S.data) ? '<span class="ket muted">tidak melanjutkan</span>' : (f.ket ? '<span class="ket muted">' + esc(f.ket) + '</span>' : '<span class="ket" style="color:var(--bad)">wajib</span>')) + '</div>';
     else if (f.blokAkhir) h += '</section>';
-    else if (f.berkas) h += htmlSatuBerkas(f.berkas, g, true);
+    else if (f.berkas) h += htmlSatuBerkas(f.berkas, g, false);
     else if (f.grup || f.info) h += (f.grup ? '<div class="subjudul">' + esc(f.grup) + '</div>' + (f.bantu ? '<p class="bantu" style="margin:-6px 0 10px">' + esc(f.bantu) + '</p>' : '') : '') + (f.info ? '<div class="banner info">' + ic('info') + '<div>' + f.info + '</div></div>' : '');
     else if (f.tahun) h += htmlTahun(f, g);
     else h += htmlIsian(f, g);
