@@ -196,7 +196,7 @@ main{padding:16px 16px calc(96px + env(safe-area-inset-bottom))}
 .kam-atas span{font-size:13px;color:#C9CCF2;font-variant-numeric:tabular-nums}
 .kam-layar{flex:1;position:relative;overflow:hidden;margin:0 12px;border-radius:var(--r-lg);background:#000;min-height:0}
 .kam-layar video,.kam-layar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.kam-layar video{transform:scaleX(-1);object-fit:contain}
+.kam-layar video{transform:scaleX(-1);object-fit:cover}
 .kam-layar img{object-fit:contain}
 .kam-bingkai{position:absolute;left:50%;top:40%;width:52%;max-width:300px;aspect-ratio:3/4;transform:translate(-50%,-50%);border:2px dashed rgba(255,255,255,.55);border-radius:50%;pointer-events:none;transition:border-color .2s}
 .kam-bingkai.ok{border:3px solid #3DDC84}
@@ -1117,13 +1117,13 @@ function loopWajah() {
 function aturBingkai() {
   var v = $('kamVideo'), b = $('kamBingkai'), L = v.parentNode;
   if (!v.videoWidth || !v.videoHeight || !L.clientWidth) return;
-  var lw = L.clientWidth, lh = L.clientHeight, s = Math.min(lw / v.videoWidth, lh / v.videoHeight);
-  var vw = v.videoWidth * s, vh = v.videoHeight * s, vy = (lh - vh) / 2;
-  var tinggi = Math.min(vh * 0.5, vw * 0.7 / 0.75);
+  var lw = L.clientWidth, lh = L.clientHeight, s = Math.max(lw / v.videoWidth, lh / v.videoHeight);
+  var vh = v.videoHeight * s, vy = Math.max(0, (lh - vh) / 2), th = Math.min(vh, lh);
+  var tinggi = Math.min(th * 0.5, lw * 0.62 / 0.75);
   b.style.maxWidth = 'none';
   b.style.width = Math.round(tinggi * 0.75) + 'px';
   b.style.left = '50%';
-  b.style.top = Math.round(vy + vh * 0.12 + tinggi / 2) + 'px';
+  b.style.top = Math.round(vy + th * 0.12 + tinggi / 2) + 'px';
 }
 $('kamVideo').addEventListener('loadedmetadata', aturBingkai);
 $('kamVideo').addEventListener('resize', aturBingkai);

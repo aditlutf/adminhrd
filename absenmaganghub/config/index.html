@@ -702,7 +702,8 @@ function lbKirim(keepalive) {
 function pasLb() {
   if ($('lb').hidden) return;
   var img = $('lbImg'), kotak = document.querySelector('#lb .lb-kotak'), atas = document.querySelector('#lb .lb-atas');
-  var nw = img.naturalWidth, nh = img.naturalHeight, maksW = Math.min(520, window.innerWidth - 32);
+  var nw = img.naturalWidth, nh = img.naturalHeight, maksW = Math.min(nw > nh * 0.9 ? 760 : 520, window.innerWidth - 32);
+  kotak.style.maxWidth = maksW + 'px';
   for (var i = 0; i < 3; i++) {
     var sisa = Math.max(200, window.innerHeight - 32 - (atas ? atas.offsetHeight : 0) - $('lbInfo').offsetHeight);
     img.style.maxHeight = sisa + 'px';
@@ -721,6 +722,7 @@ function infoWajah(w) {
 }
 function bukaFoto(kunci, jenis) {
   document.querySelector('#lb .lb-kotak').style.width = '';
+  document.querySelector('#lb .lb-kotak').style.maxWidth = '';
   $('lbImg').removeAttribute('src');
   $('lbImg').alt = '';
   $('lbSpin').hidden = false;
