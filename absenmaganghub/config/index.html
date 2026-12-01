@@ -231,7 +231,7 @@ tr.bisa-buka[aria-expanded="true"] td{background:var(--tint)}
 .pin-tampil{font-family:ui-monospace,Consolas,monospace;font-size:16px;font-weight:700;letter-spacing:.25em;color:var(--navy);background:var(--tint);border-radius:6px;padding:4px 8px}
 .tanda-hd{font-size:10px;font-weight:700;background:var(--navy);color:#fff;border-radius:4px;padding:1px 4px;margin-left:4px}
 .lb-foto{background:#0B0C2E;flex:1;min-height:240px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
-.lb-foto img{max-width:100%;max-height:68vh;display:block;-webkit-user-drag:none;user-select:none}
+.lb-foto img{max-width:100%;max-height:74vh;object-fit:contain;display:block;-webkit-user-drag:none;user-select:none}
 .lb-info{padding:12px 18px;font-size:13px;color:var(--teks-2);display:flex;gap:14px;flex-wrap:wrap;align-items:center}
 
 /* Modal, toast, sibuk */
@@ -639,7 +639,9 @@ function renderHarian() {
     if (a && a.latPulang) lok.push(tautPeta(a.latPulang, a.lngPulang, 'Pulang', a.jarakPulang, a.alamatPulang));
     var foto = a && (a.fotoMasuk || a.fotoPulang) ? '<div class="foto-btns">' +
       (a.fotoMasuk ? '<button class="btn garis kecil" data-foto="' + esc(a.kunci) + '" data-jenis="MASUK" aria-label="Lihat foto clock in ' + esc(b.nama) + '">' + ik('gambar', 'kecil') + 'Masuk' + (a.hdMasuk ? '<span class="tanda-hd">HD</span>' : '') + '</button>' : '') +
-      (a.fotoPulang ? '<button class="btn garis kecil" data-foto="' + esc(a.kunci) + '" data-jenis="PULANG" aria-label="Lihat foto clock out ' + esc(b.nama) + '">' + ik('gambar', 'kecil') + 'Pulang' + (a.hdPulang ? '<span class="tanda-hd">HD</span>' : '') + '</button>' : '') + '</div>' : '<span class="redup">-</span>';
+      (a.fotoPulang ? '<button class="btn garis kecil" data-foto="' + esc(a.kunci) + '" data-jenis="PULANG" aria-label="Lihat foto clock out ' + esc(b.nama) + '">' + ik('gambar', 'kecil') + 'Pulang' + (a.hdPulang ? '<span class="tanda-hd">HD</span>' : '') + '</button>' : '') + '</div>' +
+      (/^TANPA CEK/.test(a.wajahMasuk || '') || /^TANPA CEK/.test(a.wajahPulang || '') ? '<span class="chip warn" style="margin-top:6px">Tanpa cek wajah' +
+        (/^TANPA CEK/.test(a.wajahMasuk || '') && /^TANPA CEK/.test(a.wajahPulang || '') ? '' : /^TANPA CEK/.test(a.wajahMasuk || '') ? ' (masuk)' : ' (pulang)') + '</span>' : '') : '<span class="redup">-</span>';
     var keg = b.kegiatan.length ? '<button class="btn garis kecil" data-keg="' + i + '" aria-expanded="false">' + b.kegiatan.length + ' kegiatan</button>' : '<span class="redup">' + (a && a.masuk ? 'Belum diisi' : '-') + '</span>';
     var tanda = (a && a.tanda ? a.tanda.split(' | ').map(function (t) { return '<span>' + ik('awas', 'kecil') + esc(t) + '</span>'; }).join('') : '') +
       (a && a.catatan ? '<span style="background:var(--tint);color:var(--navy-2)">' + ik('pensil', 'kecil') + esc(a.catatan) + '</span>' : '');
@@ -696,6 +698,13 @@ function lbKirim(keepalive) {
   lbHitung();
   if (LB.viewId) api('fotoDurasi', { viewId: LB.viewId, detik: Math.round(LB.total / 1000) }, keepalive).catch(function () { });
 }
+function infoWajah(w) {
+  w = String(w || '');
+  if (!w || w === 'NONAKTIF') return '';
+  var p = w.split(' | ');
+  if (p[0] === 'OK') return '<span class="lb-alamat"><span class="chip ok">Cek wajah lolos</span> <small>' + esc(p.slice(1).map(function (x) { return /\d$/.test(x) && !/^wajah/.test(x) ? x + '°' : x; }).join(', ')) + '</small></span>';
+  return '<span class="lb-alamat"><span class="chip warn">Tanpa cek wajah</span> <small>' + esc(p.slice(1).join(' ')) + '</small></span>';
+}
 function bukaFoto(kunci, jenis) {
   $('lbImg').removeAttribute('src');
   $('lbImg').alt = '';
@@ -728,7 +737,7 @@ function bukaFoto(kunci, jenis) {
       (r.lat ? '<a href="' + petaUrl(r.lat, r.lng) + '" target="_blank" rel="noopener" data-peta="Foto ' + (r.jenis === 'MASUK' ? 'masuk ' : 'pulang ') + esc(r.tanggal) + '" data-nama="' + esc(r.nama) + '">' +
         ik('pin', 'kecil') + ' ' + esc(r.lat) + ', ' + esc(r.lng) + '</a>' : '<span>Tanpa lokasi</span>') +
       (r.jarak !== '' ? '<span>' + fmtJarak(r.jarak) + ' dari kantor</span>' : '') + (r.akurasi ? '<span>akurasi ' + esc(r.akurasi) + ' m</span>' : '') +
-      (r.alamat ? '<span class="lb-alamat">' + esc(r.alamat) + '</span>' : '');
+      (r.alamat ? '<span class="lb-alamat">' + esc(r.alamat) + '</span>' : '') + infoWajah(r.wajah);
   }).catch(function (e) { tutupFoto(); toast(e.message, 'galat'); });
 }
 function tutupFoto() {
@@ -1265,6 +1274,7 @@ var SET_GRUP = [
   { j: 'Lokasi', f: [['LOKASI_WAJIB', 'GPS wajib aktif saat absen', 'saklar', 'Absen ditolak bila izin lokasi atau GPS di HP peserta mati.'],
     ['BATASI_RADIUS', 'Tolak absen di luar radius kantor', 'saklar', 'Bila aktif, absen hanya bisa dari dalam radius kantor. Matikan bila peserta ditempatkan di beberapa lokasi.'],
     ['KANTOR_LAT', 'Latitude kantor', 'teks'], ['KANTOR_LNG', 'Longitude kantor', 'teks'], ['RADIUS_METER', 'Radius (meter)', 'angka']] },
+  { j: 'Foto absen', f: [['CEK_WAJAH', 'Wajib wajah utuh, tegak, dan di tengah', 'saklar', 'Tombol ambil foto baru aktif bila wajah peserta terlihat utuh, kepala tegak, dan menghadap kamera. Bila pendeteksi gagal dimuat di HP peserta, absen tetap bisa dan fotonya ditandai Tanpa cek wajah (hanya terlihat oleh admin).']] },
   { j: 'WhatsApp (Fonnte)', f: [['WA_AKTIF', 'Aktifkan kirim WhatsApp', 'saklar', 'Saklar utama. Selama mati, tidak ada WA yang dikirim ke grup maupun pribadi, otomatis atau manual.'], ['FONNTE_TOKEN', 'Token Fonnte', 'rahasia'], ['FONNTE_TARGET', 'Target pengingat (ID grup atau nomor)', 'teks'], ['PENGINGAT_MASUK', 'Jam pengingat belum clock in', 'teks'],
     ['PENGINGAT_PULANG', 'Jam pengingat belum clock out', 'teks'], ['REKAP_HARIAN', 'Jam rekap harian', 'teks'], ['REKAP_TARGET', 'Penerima rekap (kosong = sama dengan target)', 'teks'], ['JADWAL_KEGIATAN', 'Rentang acak update kegiatan', 'teks'],
     ['PENGINGAT_PRIBADI', 'Juga kirim WA pribadi ke tiap peserta', 'saklar', 'Selain ke grup, kirim ke nomor tiap peserta yang belum lengkap dengan jeda acak 4-9 detik. Lebih efektif, tetapi menambah risiko nomor Fonnte diblokir WhatsApp.'],
