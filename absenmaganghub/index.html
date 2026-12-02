@@ -1036,7 +1036,11 @@ function muatPendeteksi() {
     .catch(function (e) { W.gagal = 'Pendeteksi gagal dimuat'; renderWajah(); return null; });
   return W.janji;
 }
-var RUANG_ATAS = 0.45;
+var RUANG_ATAS = 0.45, LONGGAR_HD = 0.03;
+function ambangRuang() {
+  var b = (S.data && +S.data.ruangAtas) || RUANG_ATAS;
+  return S.data && S.data.mutuFoto === 'hd' ? Math.max(0.3, Math.round((b - LONGGAR_HD) * 100) / 100) : b;
+}
 function sudut(rad) { return Math.round(Math.abs(rad * 180 / Math.PI)); }
 function nilaiWajah(res, w, h) {
   var muka = (res && res.faceLandmarks) || [];
@@ -1064,7 +1068,7 @@ function nilaiWajah(res, w, h) {
   }
   r.ruang = tinggi > 0 ? Math.round(dahi.y / tinggi * 100) / 100 : 0;
   if (u.x0 < 0.01 || u.x1 > 0.99 || u.y1 > 0.985 || dahi.y < 0.01) { r.ok = false; r.pesan = 'Wajah terpotong. Pastikan seluruh kepala sampai dagu terlihat.'; return r; }
-  if (r.ruang < ((S.data && +S.data.ruangAtas) || RUANG_ATAS)) { r.ok = false; r.pesan = 'Kepala bagian atas terpotong. Turunkan sedikit HP atau mundur sedikit.'; return r; }
+  if (r.ruang < ambangRuang()) { r.ok = false; r.pesan = 'Kepala bagian atas terpotong. Turunkan sedikit HP atau mundur sedikit.'; return r; }
   if (Math.abs(u.cx - 0.5) > 0.2 || u.cy < 0.18 || u.cy > 0.82) { r.ok = false; r.pesan = 'Posisikan wajah Anda di tengah layar.'; return r; }
   if (r.roll > 15) { r.ok = false; r.pesan = 'Tegakkan kepala, jangan miring.'; return r; }
   if (r.yaw > 25) { r.ok = false; r.pesan = 'Hadapkan wajah lurus ke kamera.'; return r; }
