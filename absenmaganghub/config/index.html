@@ -987,7 +987,7 @@ function renderPeserta() {
       '<td data-l="NIK">' + (p.nik ? '<small>' + esc(p.nik) + '</small>' : '<span class="chip warn">Belum diisi</span>') + '</td>' +
       '<td data-l="WhatsApp">' + (p.hp ? esc(p.hp) : '<span class="redup">-</span>') + '</td><td data-l="Penempatan">' + esc(p.penempatan || '-') + '</td>' +
       '<td data-l="Periode">' + (p.mulai ? tglPendek(p.mulai) + ' – ' + tglPendek(p.selesai) : '<span class="redup">-</span>') + '</td>' +
-      '<td data-l="Status">' + st + '</td>' +
+      '<td data-l="Status">' + st + (isAdmin() && p.toleransi !== null && p.toleransi !== undefined ? '<br><small class="redup">Toleransi ' + esc(p.toleransi) + ' mnt</small>' : '') + '</td>' +
       '<td data-l="PIN"><div class="sel-pin">' + (p.pinAda ? '<span class="chip info">Sudah dibuat</span>' : '<span class="chip warn">Belum login</span>') +
         (isAdmin() && p.pinAda ? (p.pinTampil ? '<span id="pinv_' + esc(p.id) + '"><button class="btn garis kecil" data-pin="' + esc(p.id) + '" aria-label="Lihat PIN ' + esc(p.nama) + '">' + ik('mata', 'kecil') + 'Lihat</button></span>' :
           '<small class="redup" title="PIN dibuat sebelum fitur lihat PIN. Reset PIN agar peserta membuat PIN baru yang bisa dilihat.">PIN lama, tidak bisa ditampilkan</small>') : '') + '</div></td>' +
@@ -997,7 +997,16 @@ function renderPeserta() {
           (p.pinAda ? '<button class="btn garis kecil" data-reset="' + esc(p.id) + '">' + ik('kunci', 'kecil') + 'Reset PIN</button>' : '')) + '</div></td>' : '') + '</tr>';
   });
   h += '</tbody></table></div>';
+  var nTol = isAdmin() ? A.peserta.filter(function (p) { return p.toleransi !== null && p.toleransi !== undefined; }).length : 0;
+  if (nTol) h += '<div class="foto-btns" style="margin-top:12px;justify-content:flex-end"><small class="redup" style="align-self:center">' + nTol + ' peserta memakai toleransi khusus</small>' +
+    '<button class="btn garis kecil" id="psTolNormal">Kembalikan semua ke normal</button></div>';
   $('psIsi').innerHTML = h;
+  if ($('psTolNormal')) $('psTolNormal').onclick = function () {
+    konfirmasi('Kembalikan toleransi normal?', 'Semua peserta kembali memakai toleransi terlambat dari Pengaturan. Absen yang sudah tercatat tidak berubah.', 'Kembalikan normal').then(function (ya) {
+      if (!ya) return;
+      api('toleransiNormal').then(function (r) { setelahPeserta(r); toast('Toleransi ' + r.dinormalkan + ' peserta dikembalikan normal.', 'ok'); }).catch(function (e) { toast(e.message, 'galat'); });
+    });
+  };
   $$('[data-ubah]').forEach(function (b) { b.onclick = function () { dialogPeserta(A.peserta.filter(function (p) { return p.id === b.getAttribute('data-ubah'); })[0]); }; });
   $$('[data-pin]').forEach(function (b) {
     b.onclick = function () {
@@ -1053,12 +1062,17 @@ function dialogPeserta(p) {
       '<option value="NONAKTIF"' + (p.status === 'NONAKTIF' ? ' selected' : '') + '>Nonaktif (tidak bisa login)</option>') + '</select></div>' +
     '<label class="saklar" for="pHd"><span><b>FHD</b><small>High-res capture (max 2048 px). Admin view only. BM: not applicable.</small></span>' +
     '<input type="checkbox" id="pHd"' + (p.fotoHd ? ' checked' : '') + '></label>' +
+    '<div class="field" style="margin-top:14px"><label for="pTol">Toleransi terlambat khusus (menit)</label>' +
+    '<div style="display:flex;gap:8px"><input class="input" id="pTol" type="number" min="0" max="120" inputmode="numeric" placeholder="Kosong = normal (ikut Pengaturan)" value="' + (p.toleransi !== null && p.toleransi !== undefined ? esc(p.toleransi) : '') + '">' +
+    '<button type="button" class="btn garis" id="pTolNormal">Normal</button></div>' +
+    '<p class="bantu">Clock in sampai jam masuk + menit ini tercatat Tepat waktu. Jam clock in tetap tercatat apa adanya. Hanya terlihat oleh admin.</p></div>' +
     '<p class="galat" id="pGalat" hidden></p><div class="aksi"><button class="btn garis" id="pBatal">Batal</button><button class="btn utama" id="pSimpan">Simpan</button></div>');
   $('pBatal').onclick = tutupDialog;
+  $('pTolNormal').onclick = function () { $('pTol').value = ''; $('pTol').focus(); };
   $('pSimpan').onclick = function () {
     var btn = this;
     btn.disabled = true;
-    api('pesertaSimpan', { id: p.id || '', nama: $('pNama').value, nik: $('pNik').value, hp: $('pHp').value, penempatan: $('pPen').value, mulai: $('pMulai').value, selesai: $('pSelesai').value, status: $('pStatus').value, fotoHd: $('pHd').checked })
+    api('pesertaSimpan', { id: p.id || '', nama: $('pNama').value, nik: $('pNik').value, hp: $('pHp').value, penempatan: $('pPen').value, mulai: $('pMulai').value, selesai: $('pSelesai').value, status: $('pStatus').value, fotoHd: $('pHd').checked, toleransi: $('pTol').value.trim() })
       .then(function (r) { tutupDialog(); setelahPeserta(r); toast('Data peserta tersimpan.', 'ok'); })
       .catch(function (e) { btn.disabled = false; var g = $('pGalat'); g.innerHTML = ik('awas') + '<span>' + esc(e.message) + '</span>'; g.hidden = false; });
   };
