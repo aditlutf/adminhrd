@@ -1104,7 +1104,7 @@ function halWa() {
 function renderWa() {
   var r = A.wa, jadwal = function (arr) { return arr.length ? arr.map(function (j) { return '<span class="chip">' + esc(j) + '</span>'; }).join(' ') : '<span class="redup">Mati</span>'; };
   var siap = r.waAktif && r.tokenAda && r.target;
-  var h = '<div class="kartu"><div class="kartu-kepala"><div><h2>Status pengiriman</h2><p>Setiap jadwal dikirim satu kali per hari ke grup, hanya di hari kerja, dan dilewati bila semua sudah lengkap.</p></div>' +
+  var h = '<div class="kartu"><div class="kartu-kepala"><div><h2>Status pengiriman</h2><p>Setiap jadwal dikirim satu kali per hari ke grup, hanya di hari kerja, dan dilewati bila semua sudah lengkap. Link absen hanya disertakan di pengingat masuk pertama dan pengingat pulang pertama (maksimal 2 kali sehari); pesan lain dan kirim manual tanpa link.</p></div>' +
     '<button class="btn ' + (r.pemicu ? 'bahaya' : 'utama') + '" id="waSaklar"' + (siap || r.pemicu ? '' : ' disabled') + '>' + (r.pemicu ? 'Matikan otomatis' : 'Aktifkan otomatis') + '</button></div>' +
     '<div class="status-baris"><div><small>Saklar utama WhatsApp</small>' + (r.waAktif ? '<span class="chip ok">Aktif</span>' : '<span class="chip bad">Mati, tidak ada WA terkirim</span>') + '</div><div><small>Pengingat otomatis</small>' + (r.pemicu ? '<span class="chip ok">Aktif</span>' : '<span class="chip">Mati</span>') + '</div>' +
     '<div><small>Token Fonnte</small>' + (r.tokenAda ? '<span class="chip ok">Terisi</span>' : '<span class="chip bad">Belum diisi</span>') + '</div>' +
