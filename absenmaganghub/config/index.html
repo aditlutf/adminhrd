@@ -373,13 +373,48 @@ var simpan = {
 };
 var A = { token: simpan.get('mg_admin_token') || '', akun: null, muat: null, hal: 'harian', tgl: '', harian: null, filter: 'semua', cari: '', rekap: null, keg: null, izinFilter: 'MENUNGGU', izin: null, peserta: null, set: null, wa: null, audit: null, auditPeran: 'bm' };
 
+var CEPAT_URL = String(KONFIG.CEPAT_URL || '').replace(/\/+$/, '');
+var CEPAT = { mati: 0, segar: false };
+var BACA_CEPAT = ['muat', 'harian', 'rekap', 'kegiatan', 'izin', 'peserta', 'pengaturan', 'waStatus', 'waPratinjau'];
+var TANPA_SEGAR = ['detak', 'catat', 'keluar', 'fotoDurasi', 'foto', 'audit', 'lihatPin'];
+function lewatCepat(fn, args) {
+  if (MODE_GAS || !/^https?:\/\/\S+$/.test(CEPAT_URL) || Date.now() < CEPAT.mati) return false;
+  return fn === 'info' || fn === 'daftarNama' || (fn === 'adminApi' && BACA_CEPAT.indexOf(args && args[1]) !== -1);
+}
+function perluSegar(fn, args) {
+  if (fn === 'adminMasuk') return true;
+  return fn === 'adminApi' && BACA_CEPAT.indexOf(args && args[1]) === -1 && TANPA_SEGAR.indexOf(args && args[1]) === -1;
+}
+function segarkanCepat() {
+  if (!/^https?:\/\/\S+$/.test(CEPAT_URL)) return;
+  CEPAT.segar = true;
+  try { fetch(CEPAT_URL + '/segarkan', { method: 'POST', mode: 'no-cors', keepalive: true, body: '1' }).catch(function () { }); } catch (e) { }
+}
+function panggilCepat(fn, args) {
+  var ctl = window.AbortController ? new AbortController() : null, segar = CEPAT.segar;
+  var t = setTimeout(function () { if (ctl) ctl.abort(); }, 7000);
+  return fetch(CEPAT_URL + '/api', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args || [], segar: segar }), signal: ctl ? ctl.signal : undefined })
+    .then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('cadangan'); return r.json(); })
+    .then(function (x) { if (!x || x.cadangan) throw new Error('cadangan'); if (segar) CEPAT.segar = false; return x; })
+    .catch(function (e) { clearTimeout(t); CEPAT.mati = Date.now() + 60000; throw e; });
+}
+function panggilServer(fn, args, keepalive) {
+  if (!/^https?:\/\/\S+$/.test(API_URL)) return Promise.reject(new Error('Alamat server belum diatur (config.js).'));
+  return fetch(API_URL, { method: 'POST', keepalive: !!keepalive, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args || [] }) })
+    .then(function (r) { if (!r.ok) throw new Error('Server menjawab kode ' + r.status + '.'); return r.json(); })
+    .then(function (x) { if (!x || !x.ok) throw new Error((x && x.galat) || 'Server tidak memberi jawaban.'); return x.hasil; })
+    .catch(function (e) { throw new Error(/Failed to fetch|NetworkError|Load failed/i.test(e.message) ? 'Tidak bisa terhubung ke server. Periksa internet.' : e.message); });
+}
 function panggil(fn, args, keepalive) {
   if (!MODE_GAS) {
-    if (!/^https?:\/\/\S+$/.test(API_URL)) return Promise.reject(new Error('Alamat server belum diatur (config.js).'));
-    return fetch(API_URL, { method: 'POST', keepalive: !!keepalive, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args || [] }) })
-      .then(function (r) { if (!r.ok) throw new Error('Server menjawab kode ' + r.status + '.'); return r.json(); })
-      .then(function (x) { if (!x || !x.ok) throw new Error((x && x.galat) || 'Server tidak memberi jawaban.'); return x.hasil; })
-      .catch(function (e) { throw new Error(/Failed to fetch|NetworkError|Load failed/i.test(e.message) ? 'Tidak bisa terhubung ke server. Periksa internet.' : e.message); });
+    if (lewatCepat(fn, args)) {
+      return panggilCepat(fn, args).then(function (x) {
+        if (x.ok) return x.hasil;
+        if (/SESI_HABIS/.test(x.galat || '')) return panggilServer(fn, args, keepalive);
+        throw new Error(x.galat || 'Server tidak memberi jawaban.');
+      }, function () { return panggilServer(fn, args, keepalive); });
+    }
+    return panggilServer(fn, args, keepalive).then(function (h) { if (perluSegar(fn, args)) segarkanCepat(); return h; });
   }
   return new Promise(function (ok, gagal) {
     var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) { gagal(new Error(String(e && e.message ? e.message : e))); });
