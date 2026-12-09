@@ -382,7 +382,6 @@ function lewatCepat(fn, args) {
   return fn === 'info' || fn === 'daftarNama' || (fn === 'adminApi' && BACA_CEPAT.indexOf(args && args[1]) !== -1);
 }
 function perluSegar(fn, args) {
-  if (fn === 'adminMasuk') return true;
   return fn === 'adminApi' && BACA_CEPAT.indexOf(args && args[1]) === -1 && TANPA_SEGAR.indexOf(args && args[1]) === -1;
 }
 function segarkanCepat() {

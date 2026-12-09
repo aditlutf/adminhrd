@@ -420,13 +420,16 @@ function lewatCepat(fn, args) {
   return fn === 'info' || fn === 'daftarNama' || (fn === 'pesertaApi' && BACA_CEPAT.indexOf(args && args[1]) !== -1);
 }
 function perluSegar(fn, args) {
-  if (fn === 'pesertaMasuk' || fn === 'pesertaBuatPin') return true;
   return fn === 'pesertaApi' && BACA_CEPAT.indexOf(args && args[1]) === -1 && (args && args[1]) !== 'alamat';
+}
+function beriTahuCepat() {
+  if (!/^https?:\/\/\S+$/.test(CEPAT_URL)) return;
+  try { fetch(CEPAT_URL + '/segarkan', { method: 'POST', mode: 'no-cors', keepalive: true, body: '1' }).catch(function () { }); } catch (e) { }
 }
 function segarkanCepat() {
   if (!/^https?:\/\/\S+$/.test(CEPAT_URL)) return;
   CEPAT.segar = true;
-  try { fetch(CEPAT_URL + '/segarkan', { method: 'POST', mode: 'no-cors', keepalive: true, body: '1' }).catch(function () { }); } catch (e) { }
+  beriTahuCepat();
 }
 function panggilCepat(fn, args) {
   var ctl = window.AbortController ? new AbortController() : null, segar = CEPAT.segar;
@@ -452,7 +455,7 @@ function panggil(fn, args) {
         throw new Error(x.galat || 'Server tidak memberi jawaban.');
       }, function () { return panggilServer(fn, args); });
     }
-    return panggilServer(fn, args).then(function (h) { if (perluSegar(fn, args)) segarkanCepat(); return h; });
+    return panggilServer(fn, args).then(function (h) { if (perluSegar(fn, args)) segarkanCepat(); else if (fn === 'pesertaBuatPin') beriTahuCepat(); return h; });
   }
   return new Promise(function (ok, gagal) {
     var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) { gagal(new Error(String(e && e.message ? e.message : e))); });
