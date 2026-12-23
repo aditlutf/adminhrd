@@ -242,12 +242,9 @@ tr.bisa-buka[aria-expanded="true"] td{background:var(--tint)}
 .lb-nav:hover,.lb-nav:focus-visible{background:rgba(0,0,0,.72)}
 .lb-nav.kiri{left:8px}
 .lb-nav.kanan{right:8px}
-.lb-nav[hidden],.pv-nav[hidden]{display:none}
+.lb-nav[hidden]{display:none}
 .lb-urut{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:2;font-size:12px;font-weight:600;color:#fff;background:rgba(0,0,0,.5);border-radius:999px;padding:3px 10px;white-space:nowrap;pointer-events:none}
 .lb-urut:empty{display:none}
-.pv-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:2}
-.pv-nav.kiri{left:10px}
-.pv-nav.kanan{right:10px}
 .pv.memuat img{opacity:.35}
 .uc-item{border:1px solid var(--garis);border-radius:var(--r);padding:12px 14px;margin-top:12px}
 .uc-item .alat{align-items:flex-end}
@@ -357,7 +354,6 @@ tr.bisa-buka[aria-expanded="true"] td{background:var(--tint)}
 <!-- Foto layar penuh (zoom) -->
 <div class="pv" id="pv" role="dialog" aria-modal="true" aria-labelledby="pvJudul" hidden>
   <img id="pvImg" alt="" draggable="false">
-  <button class="pv-btn pv-nav kiri" id="pvBaru" aria-label="Foto lebih baru" title="Lebih baru" hidden><span data-ik="kiri"></span></button><button class="pv-btn pv-nav kanan" id="pvLama" aria-label="Foto lebih lama" title="Lebih lama" hidden><span data-ik="kanan"></span></button>
   <div class="pv-atas"><div><strong id="pvJudul"></strong><span id="pvSub"></span></div><span class="pv-skala" id="pvSkala"></span><button class="pv-btn" id="pvTutup" aria-label="Tutup layar penuh"><span data-ik="x"></span></button></div>
 </div>
 
@@ -952,7 +948,6 @@ function lbNav() {
   var n = GS.seq.length, ada = !$('lb').hidden && n > 1;
   var baru = ada && GS.i > 0, lama = ada && GS.i < n - 1;
   $('lbBaru').hidden = !baru; $('lbLama').hidden = !lama;
-  $('pvBaru').hidden = !baru; $('pvLama').hidden = !lama;
   $('lbUrut').textContent = ada ? (GS.i + 1) + ' / ' + n : '';
 }
 function lbAkhiriLihat() {
@@ -1106,8 +1101,6 @@ $('lbTutup').onclick = tutupFoto;
 $('lb').addEventListener('mousedown', function (e) { if (e.target === $('lb')) tutupFoto(); });
 $('lbBaru').onclick = function () { lbGeser(-1); };
 $('lbLama').onclick = function () { lbGeser(1); };
-$('pvBaru').onclick = function () { lbGeser(-1); };
-$('pvLama').onclick = function () { lbGeser(1); };
 (function () {
   var g = null, area = document.querySelector('#lb .lb-foto');
   area.addEventListener('pointerdown', function (e) {
