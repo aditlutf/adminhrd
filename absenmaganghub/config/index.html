@@ -235,6 +235,20 @@ tr.bisa-buka[aria-expanded="true"] td{background:var(--tint)}
 .lb-atas,.lb-info{flex-shrink:0}
 .lb-info{padding:12px 18px;font-size:13px;color:var(--teks-2);display:flex;gap:14px;flex-wrap:wrap;align-items:center}
 .lb-foto img[src]{cursor:zoom-in}
+.lb-foto{touch-action:pan-y}
+.lb-foto img{transition:opacity .15s}
+.lb-foto.memuat img,.lb-kotak.memuat .lb-info{opacity:.35}
+.lb-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:44px;height:44px;border:0;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.lb-nav:hover,.lb-nav:focus-visible{background:rgba(0,0,0,.72)}
+.lb-nav.kiri{left:8px}
+.lb-nav.kanan{right:8px}
+.lb-nav[hidden],.pv-nav[hidden]{display:none}
+.lb-urut{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:2;font-size:12px;font-weight:600;color:#fff;background:rgba(0,0,0,.5);border-radius:999px;padding:3px 10px;white-space:nowrap;pointer-events:none}
+.lb-urut:empty{display:none}
+.pv-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:2}
+.pv-nav.kiri{left:10px}
+.pv-nav.kanan{right:10px}
+.pv.memuat img{opacity:.35}
 .uc-item{border:1px solid var(--garis);border-radius:var(--r);padding:12px 14px;margin-top:12px}
 .uc-item .alat{align-items:flex-end}
 .uc-item textarea{min-height:190px;font-size:14px;line-height:1.5;margin-top:10px}
@@ -335,7 +349,7 @@ tr.bisa-buka[aria-expanded="true"] td{background:var(--tint)}
 <div class="lb" id="lb" role="dialog" aria-modal="true" aria-labelledby="lbJudul" hidden>
   <div class="lb-kotak">
     <div class="lb-atas"><div><strong id="lbJudul">Foto absen</strong><span id="lbSub"></span></div><a class="ikon-btn" id="lbUnduh" aria-label="Unduh foto" title="Unduh" hidden><span data-ik="unduh"></span></a><button class="ikon-btn" id="lbPenuh" aria-label="Lihat foto layar penuh" title="Layar penuh" hidden><span data-ik="mata"></span></button><button class="ikon-btn" id="lbTutup" aria-label="Tutup foto"><span data-ik="x"></span></button></div>
-    <div class="lb-foto"><img id="lbImg" alt="" draggable="false"><div class="spin" id="lbSpin"></div></div>
+    <div class="lb-foto"><img id="lbImg" alt="" draggable="false"><div class="spin" id="lbSpin"></div><button class="lb-nav kiri" id="lbBaru" aria-label="Foto lebih baru" title="Lebih baru" hidden><span data-ik="kiri"></span></button><button class="lb-nav kanan" id="lbLama" aria-label="Foto lebih lama" title="Lebih lama" hidden><span data-ik="kanan"></span></button><span class="lb-urut" id="lbUrut"></span></div>
     <div class="lb-info" id="lbInfo"></div>
   </div>
 </div>
@@ -343,6 +357,7 @@ tr.bisa-buka[aria-expanded="true"] td{background:var(--tint)}
 <!-- Foto layar penuh (zoom) -->
 <div class="pv" id="pv" role="dialog" aria-modal="true" aria-labelledby="pvJudul" hidden>
   <img id="pvImg" alt="" draggable="false">
+  <button class="pv-btn pv-nav kiri" id="pvBaru" aria-label="Foto lebih baru" title="Lebih baru" hidden><span data-ik="kiri"></span></button><button class="pv-btn pv-nav kanan" id="pvLama" aria-label="Foto lebih lama" title="Lebih lama" hidden><span data-ik="kanan"></span></button>
   <div class="pv-atas"><div><strong id="pvJudul"></strong><span id="pvSub"></span></div><span class="pv-skala" id="pvSkala"></span><button class="pv-btn" id="pvTutup" aria-label="Tutup layar penuh"><span data-ik="x"></span></button></div>
 </div>
 
@@ -397,7 +412,7 @@ var A = { token: simpan.get('mg_admin_token') || '', akun: null, muat: null, hal
 
 var CEPAT_URL = String(KONFIG.CEPAT_URL || '').replace(/\/+$/, '');
 var CEPAT = { mati: 0, segar: false };
-var BACA_CEPAT = ['muat', 'harian', 'rekap', 'kegiatan', 'izin', 'peserta', 'pengaturan', 'waStatus', 'waPratinjau'];
+var BACA_CEPAT = ['muat', 'harian', 'rekap', 'kegiatan', 'izin', 'peserta', 'pengaturan', 'waStatus', 'waPratinjau', 'fotoDaftar'];
 var TANPA_SEGAR = ['detak', 'catat', 'keluar', 'fotoDurasi', 'foto', 'audit', 'lihatPin', 'ucapan'];
 function lewatCepat(fn, args) {
   if (MODE_GAS || !/^https?:\/\/\S+$/.test(CEPAT_URL) || Date.now() < CEPAT.mati) return false;
@@ -444,7 +459,7 @@ function panggil(fn, args, keepalive) {
 }
 function bersihPesan(m) { return String(m || '').replace(/^(Error|Exception):\s*/, '').replace(/^SESI_HABIS:\s*/, ''); }
 var CACHE = {}, BACA_DATA = ['harian', 'rekap', 'kegiatan', 'izin', 'peserta', 'waStatus', 'pengaturan', 'audit', 'ucapan'];
-var TANPA_UBAH = ['muat', 'foto', 'fotoDurasi', 'detak', 'catat', 'keluar', 'lihatPin', 'waPratinjau'];
+var TANPA_UBAH = ['muat', 'foto', 'fotoDurasi', 'detak', 'catat', 'keluar', 'lihatPin', 'waPratinjau', 'fotoDaftar'];
 var BACA_AKHIR = {};
 function api(aksi, data, keepalive) {
   if (BACA_DATA.indexOf(aksi) === -1 && TANPA_UBAH.indexOf(aksi) === -1) CACHE = {};
@@ -695,8 +710,8 @@ function renderHarian() {
     if (a && a.latMasuk) lok.push(tautPeta(a.latMasuk, a.lngMasuk, 'Masuk', a.jarakMasuk, a.alamatMasuk));
     if (a && a.latPulang) lok.push(tautPeta(a.latPulang, a.lngPulang, 'Pulang', a.jarakPulang, a.alamatPulang));
     var foto = a && (a.fotoMasuk || a.fotoPulang) ? '<div class="foto-btns">' +
-      (a.fotoMasuk ? '<button class="btn garis kecil" data-foto="' + esc(a.kunci) + '" data-jenis="MASUK" aria-label="Lihat foto clock in ' + esc(b.nama) + '">' + ik('gambar', 'kecil') + 'Masuk</button>' : '') +
-      (a.fotoPulang ? '<button class="btn garis kecil" data-foto="' + esc(a.kunci) + '" data-jenis="PULANG" aria-label="Lihat foto clock out ' + esc(b.nama) + '">' + ik('gambar', 'kecil') + 'Pulang</button>' : '') + '</div>' +
+      (a.fotoMasuk ? '<button class="btn garis kecil" data-foto="' + esc(a.kunci) + '" data-jenis="MASUK" data-id="' + esc(b.id) + '" data-jam="' + esc(a.masuk) + '" aria-label="Lihat foto clock in ' + esc(b.nama) + '">' + ik('gambar', 'kecil') + 'Masuk</button>' : '') +
+      (a.fotoPulang ? '<button class="btn garis kecil" data-foto="' + esc(a.kunci) + '" data-jenis="PULANG" data-id="' + esc(b.id) + '" data-jam="' + esc(a.pulang) + '" aria-label="Lihat foto clock out ' + esc(b.nama) + '">' + ik('gambar', 'kecil') + 'Pulang</button>' : '') + '</div>' +
       (/^TANPA CEK/.test(a.wajahMasuk || '') || /^TANPA CEK/.test(a.wajahPulang || '') ? '<span class="chip warn" style="margin-top:6px">Tanpa cek wajah' +
         (/^TANPA CEK/.test(a.wajahMasuk || '') && /^TANPA CEK/.test(a.wajahPulang || '') ? '' : /^TANPA CEK/.test(a.wajahMasuk || '') ? ' (masuk)' : ' (pulang)') + '</span>' : '') : '<span class="redup">-</span>';
     var keg = b.kegiatan.length ? '<button class="btn garis kecil" data-keg="' + i + '" aria-expanded="false">' + b.kegiatan.length + ' kegiatan</button>' : '<span class="redup">' + (a && a.masuk ? 'Belum diisi' : '-') + '</span>';
@@ -729,7 +744,12 @@ function renderHarian() {
       if (o && p) catat('BUKA KEGIATAN', { id: p.id, nama: p.nama, detail: p.kegiatan.length + ' kegiatan tanggal ' + A.harian.tanggal });
     };
   });
-  $$('[data-foto]', el).forEach(function (b) { b.onclick = function () { bukaFoto(b.getAttribute('data-foto'), b.getAttribute('data-jenis')); }; });
+  $$('[data-foto]', el).forEach(function (b) {
+    b.onclick = function () {
+      var id = b.getAttribute('data-id') || '', baris = A.harian.baris.filter(function (x) { return x.id === id; })[0];
+      bukaFoto(b.getAttribute('data-foto'), b.getAttribute('data-jenis'), { id: id, jam: b.getAttribute('data-jam') || '', absen: baris ? baris.absen : null });
+    };
+  });
   $$('[data-koreksi]', el).forEach(function (b) { b.onclick = function () { dialogKoreksi(b.getAttribute('data-koreksi')); }; });
 }
 function dialogKoreksi(id) {
@@ -776,57 +796,332 @@ function infoWajah(w) {
   if (p[0] === 'OK') return '<span class="lb-alamat"><span class="chip ok">Cek wajah lolos</span> <small>' + esc(p.slice(1).map(function (x) { return /\d$/.test(x) && !/^wajah/.test(x) ? x + '°' : x; }).join(', ')) + '</small></span>';
   return '<span class="lb-alamat"><span class="chip warn">Tanpa cek wajah</span> <small>' + esc(p.slice(1).join(' ')) + '</small></span>';
 }
-function bukaFoto(kunci, jenis) {
-  document.querySelector('#lb .lb-kotak').style.width = '';
-  document.querySelector('#lb .lb-kotak').style.maxWidth = '';
-  $('lbImg').removeAttribute('src');
-  $('lbImg').alt = '';
-  $('lbSpin').hidden = false;
-  $('lbJudul').textContent = 'Memuat foto...';
-  $('lbSub').textContent = '';
-  $('lbUnduh').hidden = true;
-  $('lbPenuh').hidden = true;
-  $('lbInfo').innerHTML = '';
-  $('lb').hidden = false;
-  $('lbTutup').focus();
-  api('foto', { kunci: kunci, jenis: jenis }).then(function (r) {
-    if ($('lb').hidden) return;
+var FC = { buka: null, mem: {}, memUrut: [], jalan: {}, MAKS: 400, MAKS_BYTE: 150000000, rapi: false, praJalan: false, praMinta: false, praUrut: [] };
+function fcDb() {
+  if (FC.buka) return FC.buka;
+  FC.buka = new Promise(function (ok) {
+    try {
+      if (!window.indexedDB) { ok(null); return; }
+      try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { }); } catch (e) { }
+      var q = indexedDB.open('mg_foto_admin', 1);
+      q.onupgradeneeded = function () {
+        var d = q.result;
+        if (!d.objectStoreNames.contains('foto')) d.createObjectStore('foto');
+        if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta');
+      };
+      q.onsuccess = function () { ok(q.result); };
+      q.onerror = function () { ok(null); };
+      q.onblocked = function () { ok(null); };
+    } catch (e) { ok(null); }
+  });
+  return FC.buka;
+}
+function fcTx(toko, mode, kerja) {
+  return fcDb().then(function (db) {
+    if (!db) return null;
+    return new Promise(function (ok) {
+      try {
+        var tx = db.transaction(toko, mode), hasil = null;
+        kerja(tx, function (v) { hasil = v; });
+        tx.oncomplete = function () { ok(hasil); };
+        tx.onerror = function () { ok(null); };
+        tx.onabort = function () { ok(null); };
+      } catch (e) { ok(null); }
+    });
+  });
+}
+function fcMemTaruh(k, r) {
+  if (!FC.mem[k]) FC.memUrut.push(k);
+  FC.mem[k] = r;
+  while (FC.memUrut.length > 30) delete FC.mem[FC.memUrut.shift()];
+}
+function fcAmbil(k) {
+  if (FC.mem[k]) return Promise.resolve(FC.mem[k]);
+  return fcTx(['foto', 'meta'], 'readwrite', function (tx, set) {
+    var q = tx.objectStore('foto').get(k);
+    q.onsuccess = function () {
+      var v = q.result;
+      if (v && v.src) { set(v); tx.objectStore('meta').put({ t: Date.now(), n: String(v.src).length }, k); }
+    };
+  }).then(function (v) { if (v && v.src) { fcMemTaruh(k, v); return v; } return null; });
+}
+function fcSimpan(k, r) {
+  fcMemTaruh(k, r);
+  fcTx(['foto', 'meta'], 'readwrite', function (tx) {
+    tx.objectStore('foto').put(r, k);
+    tx.objectStore('meta').put({ t: Date.now(), n: String(r.src).length }, k);
+  }).then(fcRapikan, fcRapikan);
+}
+function fcRapikan() {
+  if (FC.rapi) return;
+  FC.rapi = true;
+  var semua = [];
+  fcTx('meta', 'readonly', function (tx, set) {
+    var c = tx.objectStore('meta').openCursor();
+    c.onsuccess = function () {
+      var cur = c.result;
+      if (cur) { semua.push({ k: cur.key, t: +(cur.value && cur.value.t) || 0, n: +(cur.value && cur.value.n) || 0 }); cur['continue'](); } else set(semua);
+    };
+  }).then(function (m) {
+    m = m || [];
+    var total = 0, buang = [];
+    m.forEach(function (x) { total += x.n; });
+    m.sort(function (a, b) { return a.t - b.t; });
+    while (m.length && (m.length > FC.MAKS || total > FC.MAKS_BYTE)) { var x = m.shift(); total -= x.n; buang.push(x.k); }
+    if (!buang.length) return null;
+    return fcTx(['foto', 'meta'], 'readwrite', function (tx) {
+      buang.forEach(function (k) { tx.objectStore('foto')['delete'](k); tx.objectStore('meta')['delete'](k); });
+    });
+  }).then(function () { FC.rapi = false; }, function () { FC.rapi = false; });
+}
+function fcHapus() {
+  FC.mem = {}; FC.memUrut = []; FC.jalan = {}; FC.praUrut = [];
+  fcTx(['foto', 'meta'], 'readwrite', function (tx) { tx.objectStore('foto').clear(); tx.objectStore('meta').clear(); });
+}
+function fcKunci(it) { return it.kunci + '|' + it.jenis + '|' + (it.jam || ''); }
+function salinFoto(r) {
+  var o = {};
+  Object.keys(r || {}).forEach(function (k) { if (k !== 'viewId' && k !== 'tersimpan') o[k] = r[k]; });
+  return o;
+}
+function praSatu(it) {
+  var k = fcKunci(it);
+  if (FC.jalan[k]) return FC.jalan[k];
+  var p = fcAmbil(k).then(function (c) {
+    if (c) return c;
+    return api('foto', { kunci: it.kunci, jenis: it.jenis, _pra: true }).then(function (r) {
+      var s = salinFoto(r);
+      if (s.src) fcSimpan(k, s);
+      return s;
+    });
+  });
+  FC.jalan[k] = p;
+  var lepas = function () { if (FC.jalan[k] === p) delete FC.jalan[k]; };
+  p.then(lepas, lepas);
+  return p;
+}
+function ambilFoto(it) {
+  if (!isAdmin()) return api('foto', { kunci: it.kunci, jenis: it.jenis });
+  var k = fcKunci(it);
+  var langsung = function () {
+    return api('foto', { kunci: it.kunci, jenis: it.jenis }).then(function (r) {
+      var s = salinFoto(r);
+      if (s.src) fcSimpan(k, s);
+      return r;
+    });
+  };
+  var tunggu = FC.jalan[k] ? FC.jalan[k].then(null, function () { return null; }) : fcAmbil(k);
+  return tunggu.then(function (c) {
+    if (!c || !c.src) return langsung();
+    var r = salinFoto(c);
+    r.viewId = ''; r.tersimpan = true;
+    return r;
+  });
+}
+function praFoto() {
+  if (!isAdmin()) return;
+  FC.praMinta = true;
+  if (!FC.praJalan) praLangkah();
+}
+function praLangkah() {
+  if (!isAdmin() || $('lb').hidden || !A.token) { FC.praJalan = false; FC.praUrut = []; return; }
+  if (FC.praMinta) {
+    FC.praMinta = false;
+    FC.praUrut = [GS.i + 1, GS.i - 1, GS.i + 2, GS.i + 3].map(function (j) { return GS.seq[j]; }).filter(function (x) { return !!x; });
+  }
+  var it = FC.praUrut.shift();
+  if (!it) { FC.praJalan = false; return; }
+  FC.praJalan = true;
+  praSatu(it).then(function () { praLangkah(); }, function () { praLangkah(); });
+}
+
+var GS = { sesi: 0, minta: 0, id: '', seq: [], i: -1 };
+function gsUrutan(it) { return it.tanggal + (it.jenis === 'PULANG' ? '2' : '1'); }
+function gsTambah(it) {
+  if (!it || !it.kunci) return;
+  for (var j = 0; j < GS.seq.length; j++) {
+    if (GS.seq[j].kunci === it.kunci && GS.seq[j].jenis === it.jenis) { if (!GS.seq[j].jam && it.jam) GS.seq[j].jam = it.jam; return; }
+  }
+  GS.seq.push(it);
+}
+function gsRapikan(kini) {
+  GS.seq.sort(function (a, b) { var x = gsUrutan(a), y = gsUrutan(b); return x < y ? 1 : x > y ? -1 : 0; });
+  GS.i = Math.max(0, GS.seq.indexOf(kini));
+}
+function lbNav() {
+  var n = GS.seq.length, ada = !$('lb').hidden && n > 1;
+  var baru = ada && GS.i > 0, lama = ada && GS.i < n - 1;
+  $('lbBaru').hidden = !baru; $('lbLama').hidden = !lama;
+  $('pvBaru').hidden = !baru; $('pvLama').hidden = !lama;
+  $('lbUrut').textContent = ada ? (GS.i + 1) + ' / ' + n : '';
+}
+function lbAkhiriLihat() {
+  clearInterval(LB.timer);
+  LB.timer = null;
+  if (LB.viewId) lbKirim(false);
+  LB.viewId = ''; LB.mulai = 0; LB.total = 0;
+}
+function lbSelesaiMuat() {
+  LB.memuat = false;
+  $('lbSpin').hidden = true;
+  document.querySelector('#lb .lb-foto').classList.remove('memuat');
+  document.querySelector('#lb .lb-kotak').classList.remove('memuat');
+  $('pv').classList.remove('memuat');
+}
+function lbIsi(r, it) {
+  if (r.viewId) {
     LB.viewId = r.viewId; LB.total = 0;
     LB.mulai = document.visibilityState === 'visible' ? Date.now() : 0;
     clearInterval(LB.timer);
     LB.timer = setInterval(function () { lbKirim(false); }, 10000);
-    $('lbImg').src = r.src;
-    $('lbImg').alt = 'Foto ' + (r.jenis === 'MASUK' ? 'clock in' : 'clock out') + ' ' + r.nama;
-    $('lbSpin').hidden = true;
-    $('lbPenuh').hidden = false;
-    $('lbJudul').textContent = r.nama;
-    $('lbSub').textContent = (r.jenis === 'MASUK' ? 'Clock in' : 'Clock out') + ' · ' + r.label;
-    if (r.hd) {
-      var u = $('lbUnduh');
-      u.href = r.src;
-      u.download = r.nama + ' ' + r.tanggal + ' ' + (r.jenis === 'MASUK' ? 'clock in' : 'clock out') + '.jpg';
-      u.hidden = false;
-      u.onclick = function () { catat('UNDUH FOTO', { nama: r.nama, detail: u.download }); };
-    }
-    $('lbInfo').innerHTML = '<span>' + ik('jam', 'kecil') + ' ' + esc(r.jam) + ' WIB</span>' +
-      (r.lat ? '<a href="' + petaUrl(r.lat, r.lng) + '" target="_blank" rel="noopener" data-peta="Foto ' + (r.jenis === 'MASUK' ? 'masuk ' : 'pulang ') + esc(r.tanggal) + '" data-nama="' + esc(r.nama) + '">' +
-        ik('pin', 'kecil') + ' ' + esc(r.lat) + ', ' + esc(r.lng) + '</a>' : '<span>Tanpa lokasi</span>') +
-      (r.jarak !== '' ? '<span>' + fmtJarak(r.jarak) + ' dari kantor</span>' : '') + (r.akurasi ? '<span>akurasi ' + esc(r.akurasi) + ' m</span>' : '') +
-      (r.alamat ? '<span class="lb-alamat">' + esc(r.alamat) + '</span>' : '') + infoWajah(r.wajah);
-    pasLb();
-  }).catch(function (e) { tutupFoto(); toast(e.message, 'galat'); });
+  } else if (r.tersimpan) {
+    catat('LIHAT FOTO', { halaman: 'harian', id: String(it.kunci).split('|')[1] || GS.id, nama: r.nama,
+      detail: (it.jenis === 'MASUK' ? 'Clock in ' : 'Clock out ') + (r.tanggal || it.tanggal) + ' | tersimpan di perangkat' });
+  }
+  var jenis = r.jenis || it.jenis;
+  $('lbImg').src = r.src;
+  $('lbImg').alt = 'Foto ' + (jenis === 'MASUK' ? 'clock in' : 'clock out') + ' ' + r.nama;
+  $('lbPenuh').hidden = false;
+  $('lbJudul').textContent = r.nama;
+  $('lbSub').textContent = (jenis === 'MASUK' ? 'Clock in' : 'Clock out') + ' · ' + r.label;
+  LB.sub = $('lbSub').textContent;
+  var u = $('lbUnduh');
+  if (r.hd) {
+    u.href = r.src;
+    u.download = r.nama + ' ' + r.tanggal + ' ' + (jenis === 'MASUK' ? 'clock in' : 'clock out') + '.jpg';
+    u.hidden = false;
+    u.onclick = function () { catat('UNDUH FOTO', { nama: r.nama, detail: u.download }); };
+  } else { u.hidden = true; u.removeAttribute('href'); u.onclick = null; }
+  $('lbInfo').innerHTML = '<span>' + ik('jam', 'kecil') + ' ' + esc(r.jam) + ' WIB</span>' +
+    (r.lat ? '<a href="' + petaUrl(r.lat, r.lng) + '" target="_blank" rel="noopener" data-peta="Foto ' + (jenis === 'MASUK' ? 'masuk ' : 'pulang ') + esc(r.tanggal) + '" data-nama="' + esc(r.nama) + '">' +
+      ik('pin', 'kecil') + ' ' + esc(r.lat) + ', ' + esc(r.lng) + '</a>' : '<span>Tanpa lokasi</span>') +
+    (r.jarak !== '' && r.jarak !== undefined ? '<span>' + fmtJarak(r.jarak) + ' dari kantor</span>' : '') + (r.akurasi ? '<span>akurasi ' + esc(r.akurasi) + ' m</span>' : '') +
+    (r.alamat ? '<span class="lb-alamat">' + esc(r.alamat) + '</span>' : '') + infoWajah(r.wajah);
+  pasLb();
+  if (!$('pv').hidden) {
+    $('pvImg').src = r.src;
+    $('pvImg').alt = $('lbImg').alt;
+    $('pvJudul').textContent = $('lbJudul').textContent;
+    $('pvSub').textContent = LB.sub;
+    PV.s = 1; PV.x = 0; PV.y = 0; PV.p = {}; PV.m = null; PV.ketuk = 0;
+    pvTerap();
+  }
+}
+function lbTampil(i, pertama) {
+  var it = GS.seq[i];
+  if (!it) return;
+  lbAkhiriLihat();
+  var lama = GS.i, no = ++GS.minta, sesi = GS.sesi;
+  GS.i = i;
+  LB.memuat = true;
+  $('lbSpin').hidden = false;
+  $('lbUnduh').hidden = true;
+  if (pertama) {
+    $('lbJudul').textContent = 'Memuat foto...';
+    $('lbSub').textContent = '';
+  } else {
+    document.querySelector('#lb .lb-foto').classList.add('memuat');
+    document.querySelector('#lb .lb-kotak').classList.add('memuat');
+    $('lbSub').textContent = (it.jenis === 'MASUK' ? 'Clock in' : 'Clock out') + ' · ' + tglPendek(it.tanggal) + ' · memuat...';
+    if (!$('pv').hidden) { $('pv').classList.add('memuat'); $('pvSub').textContent = $('lbSub').textContent; }
+  }
+  lbNav();
+  ambilFoto(it).then(function (r) {
+    if (no !== GS.minta || sesi !== GS.sesi || $('lb').hidden) return;
+    if (!r || !r.src) throw new Error('Foto tidak bisa dibuka.');
+    lbSelesaiMuat();
+    lbIsi(r, it);
+    praFoto();
+  }).catch(function (e) {
+    if (no !== GS.minta || sesi !== GS.sesi || $('lb').hidden) return;
+    lbSelesaiMuat();
+    if (pertama) { tutupFoto(); toast(e.message, 'galat'); return; }
+    if (/tidak ada|tidak ditemukan|terhapus/i.test(e.message)) { GS.seq.splice(i, 1); if (i < lama) lama--; }
+    GS.i = Math.max(0, Math.min(lama, GS.seq.length - 1));
+    lbNav();
+    $('lbSub').textContent = LB.sub || '';
+    if (!$('pv').hidden) $('pvSub').textContent = LB.sub || '';
+    toast(e.message, 'galat');
+  });
+}
+function lbGeser(arah) {
+  if ($('lb').hidden || GS.seq.length < 2) return;
+  var j = GS.i + arah;
+  if (j < 0 || j >= GS.seq.length) { toast(arah > 0 ? 'Ini foto paling lama.' : 'Ini foto paling baru.'); return; }
+  lbTampil(j, false);
+}
+function bukaFoto(kunci, jenis, o) {
+  o = o || {};
+  var kotak = document.querySelector('#lb .lb-kotak');
+  kotak.style.width = '';
+  kotak.style.maxWidth = '';
+  $('lbImg').removeAttribute('src');
+  $('lbImg').alt = '';
+  $('lbUnduh').hidden = true;
+  $('lbPenuh').hidden = true;
+  $('lbInfo').innerHTML = '';
+  LB.sub = '';
+  $('lb').hidden = false;
+  $('lbTutup').focus();
+  var tgl = String(kunci || '').split('|')[0];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tgl)) tgl = '';
+  GS.sesi++;
+  GS.id = o.id || ''; GS.seq = []; GS.i = -1;
+  var kini = { kunci: kunci, jenis: jenis === 'PULANG' ? 'PULANG' : 'MASUK', jam: o.jam || '', tanggal: tgl };
+  gsTambah(kini);
+  var a = o.absen;
+  if (a && a.kunci === kunci) {
+    if (a.fotoMasuk) gsTambah({ kunci: kunci, jenis: 'MASUK', jam: a.masuk || '', tanggal: tgl });
+    if (a.fotoPulang) gsTambah({ kunci: kunci, jenis: 'PULANG', jam: a.pulang || '', tanggal: tgl });
+  }
+  gsRapikan(kini);
+  lbTampil(GS.i, true);
+  if (!GS.id || !tgl) return;
+  var sesi = GS.sesi;
+  api('fotoDaftar', { id: GS.id }).then(function (r) {
+    if (sesi !== GS.sesi || $('lb').hidden || !r || !Array.isArray(r.list)) return;
+    var sekarang = GS.seq[GS.i];
+    r.list.forEach(function (x) {
+      if (!x || !x.kunci) return;
+      if (x.fp) gsTambah({ kunci: x.kunci, jenis: 'PULANG', jam: x.jp || '', tanggal: x.tanggal });
+      if (x.fm) gsTambah({ kunci: x.kunci, jenis: 'MASUK', jam: x.jm || '', tanggal: x.tanggal });
+    });
+    gsRapikan(sekarang);
+    lbNav();
+    if (!LB.memuat) praFoto();
+  }).catch(function () { });
 }
 function tutupFoto() {
   tutupPenuh(false);
   if ($('lb').hidden) return;
-  clearInterval(LB.timer);
-  lbKirim(false);
-  LB.viewId = ''; LB.mulai = 0; LB.total = 0;
+  GS.sesi++; GS.minta++;
+  lbAkhiriLihat();
+  lbSelesaiMuat();
   $('lb').hidden = true;
   $('lbImg').removeAttribute('src');
+  GS.seq = []; GS.i = -1;
+  lbNav();
 }
 $('lbTutup').onclick = tutupFoto;
 $('lb').addEventListener('mousedown', function (e) { if (e.target === $('lb')) tutupFoto(); });
+$('lbBaru').onclick = function () { lbGeser(-1); };
+$('lbLama').onclick = function () { lbGeser(1); };
+$('pvBaru').onclick = function () { lbGeser(-1); };
+$('pvLama').onclick = function () { lbGeser(1); };
+(function () {
+  var g = null, area = document.querySelector('#lb .lb-foto');
+  area.addEventListener('pointerdown', function (e) {
+    if ((e.target.closest && e.target.closest('.lb-nav')) || (e.pointerType === 'mouse' && e.button !== 0)) { g = null; return; }
+    g = { x: e.clientX, y: e.clientY, id: e.pointerId };
+  });
+  area.addEventListener('pointerup', function (e) {
+    if (!g || g.id !== e.pointerId) return;
+    var dx = e.clientX - g.x, dy = e.clientY - g.y;
+    g = null;
+    if (Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy) * 1.4) { LB.abaiKlik = Date.now(); lbGeser(dx < 0 ? 1 : -1); }
+  });
+  area.addEventListener('pointercancel', function () { g = null; });
+})();
 $('lbImg').addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
 var PV = { s: 1, x: 0, y: 0, p: {}, m: null, gerak: false, tx: 0, ty: 0, ketuk: 0, kx: 0, ky: 0, riwayat: false };
@@ -868,7 +1163,10 @@ function bukaPenuh() {
   $('pvSub').textContent = $('lbSub').textContent;
   PV.s = 1; PV.x = 0; PV.y = 0; PV.p = {}; PV.m = null; PV.ketuk = 0;
   pvTerap();
+  $('pv').classList.toggle('memuat', !!LB.memuat);
+  if (LB.memuat) $('pvSub').textContent = $('lbSub').textContent;
   $('pv').hidden = false;
+  lbNav();
   $('pvTutup').focus();
   try { history.pushState({ pv: 1 }, ''); PV.riwayat = true; } catch (e) { PV.riwayat = false; }
 }
@@ -889,6 +1187,11 @@ function pvLepas(e) {
   if (Object.keys(PV.p).length) { pvMulai(); PV.gerak = true; return; }
   PV.m = null;
   if (PV.s < 1.02 && PV.s !== 1) { PV.s = 1; PV.x = 0; PV.y = 0; pvTerap(); }
+  if (e.type === 'pointerup' && PV.gerak && !PV.banyak && PV.s0 <= 1.01 && PV.s <= 1.01) {
+    var dx = e.clientX - PV.tx, dy = e.clientY - PV.ty;
+    if (Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy) * 1.4) { PV.ketuk = 0; lbGeser(dx < 0 ? 1 : -1); }
+    return;
+  }
   if (e.type !== 'pointerup' || PV.gerak) return;
   var t = Date.now();
   if (t - PV.ketuk < 320 && Math.abs(e.clientX - PV.kx) < 30 && Math.abs(e.clientY - PV.ky) < 30) {
@@ -902,8 +1205,9 @@ function pvLepas(e) {
     if (e.target.closest && e.target.closest('.pv-btn')) return;
     e.preventDefault();
     try { pv.setPointerCapture(e.pointerId); } catch (x) { }
-    if (!Object.keys(PV.p).length) { PV.gerak = false; PV.tx = e.clientX; PV.ty = e.clientY; }
+    if (!Object.keys(PV.p).length) { PV.gerak = false; PV.banyak = false; PV.s0 = PV.s; PV.tx = e.clientX; PV.ty = e.clientY; }
     PV.p[e.pointerId] = { x: e.clientX, y: e.clientY };
+    if (Object.keys(PV.p).length > 1) PV.banyak = true;
     pvMulai();
   });
   pv.addEventListener('pointermove', function (e) {
@@ -931,7 +1235,7 @@ function pvLepas(e) {
   $('pvImg').addEventListener('load', function () { pvBatas(); pvTerap(); });
   $('pvTutup').onclick = function () { tutupPenuh(false); };
   $('lbPenuh').onclick = bukaPenuh;
-  $('lbImg').addEventListener('click', bukaPenuh);
+  $('lbImg').addEventListener('click', function () { if (Date.now() - (LB.abaiKlik || 0) < 500) return; bukaPenuh(); });
   window.addEventListener('popstate', function () { if (!$('pv').hidden) tutupPenuh(true); });
   window.addEventListener('resize', function () { if (!$('pv').hidden) { pvBatas(); pvTerap(); } });
 })();
@@ -1665,6 +1969,7 @@ function mulaiAplikasi() {
 }
 function keluar(diam) {
   if (!diam && A.token) { tutupHalaman(); kirimCatat(false); api('keluar', jkStat()).catch(function () { }); }
+  if (!diam) fcHapus();
   if (JK.kunci) simpan.hapus(JK.kunci);
   JK.kunci = ''; JK.hal = ''; JK.antre = [];
   tutupFoto();
@@ -1683,6 +1988,11 @@ setInterval(function () {
   }).catch(function () { });
 }, 60000);
 document.addEventListener('keydown', function (e) {
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !$('lb').hidden && $('lapisan').hidden) {
+    e.preventDefault();
+    lbGeser(e.key === 'ArrowRight' ? 1 : -1);
+    return;
+  }
   if (e.key !== 'Escape') return;
   if (!$('pv').hidden) tutupPenuh(false);
   else if (!$('lb').hidden) tutupFoto();
