@@ -908,6 +908,8 @@ function mulaiVideo() {
   navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: hd ? 2560 : 960 }, height: { ideal: hd ? 1920 : 1280 } }, audio: false }).then(function (st) {
     if ($('kamera').hidden) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
     K.stream = st;
+    K.ic = null; K.icCap = null;
+    if (hd) siapkanHd(st);
     var v = $('kamVideo');
     v.srcObject = st;
     var p = v.play();
@@ -917,6 +919,71 @@ function mulaiVideo() {
     var n = e && e.name;
     kameraGagal(n === 'NotAllowedError' || n === 'SecurityError' ? 'Izin kamera ditolak. Ketuk ikon gembok di samping alamat situs, izinkan Kamera, lalu coba lagi.' :
       n === 'NotFoundError' ? 'Kamera tidak ditemukan di perangkat ini.' : 'Kamera sedang dipakai aplikasi lain atau tidak bisa dibuka.');
+  });
+}
+var MAKS_HD = 4032;
+function siapkanHd(st) {
+  var tr = st && st.getVideoTracks ? st.getVideoTracks()[0] : null;
+  if (!tr) return;
+  if (window.ImageCapture) {
+    try {
+      var ic = new ImageCapture(tr);
+      K.ic = ic;
+      K.icCap = ic.getPhotoCapabilities ? ic.getPhotoCapabilities().then(function (c) { return c || null; }, function () { return null; }) : Promise.resolve(null);
+      return;
+    } catch (e) { K.ic = null; K.icCap = null; }
+  }
+  hdVideoMaks(tr);
+}
+function hdVideoMaks(tr) {
+  var cap = null, s0 = null;
+  try { cap = tr.getCapabilities ? tr.getCapabilities() : null; s0 = tr.getSettings ? tr.getSettings() : null; } catch (e) { cap = null; }
+  if (!cap || !cap.width || !cap.height || !cap.width.max || !cap.height.max || !s0 || !s0.width || !s0.height) return;
+  var px0 = s0.width * s0.height;
+  if (cap.width.max * cap.height.max <= px0 * 1.05) return;
+  var p;
+  try { p = tr.applyConstraints({ width: { ideal: cap.width.max }, height: { ideal: cap.height.max } }); } catch (e) { return; }
+  if (!p || !p.then) return;
+  p.then(function () {
+    var s1 = tr.getSettings ? tr.getSettings() : null;
+    if (s1 && s1.width && s1.height && s1.width * s1.height < px0) return tr.applyConstraints({ width: { ideal: s0.width }, height: { ideal: s0.height } });
+  }).then(null, function () { }).then(function () { aturBingkai(); });
+}
+function sumberDeteksi(v) {
+  var w = v.videoWidth, h = v.videoHeight;
+  if (!w || !h || w * h <= 5100000) return v;
+  var s = 1280 / Math.max(w, h), cw = Math.round(w * s), ch = Math.round(h * s);
+  var c = K.kanvasDeteksi || (K.kanvasDeteksi = document.createElement('canvas'));
+  if (c.width !== cw) c.width = cw;
+  if (c.height !== ch) c.height = ch;
+  c.getContext('2d').drawImage(v, 0, 0, cw, ch);
+  return c;
+}
+function fotoAsliKamera(vw, vh) {
+  var ic = K.ic;
+  if (!ic || !ic.takePhoto) return Promise.resolve(null);
+  return (K.icCap || Promise.resolve(null)).then(function (cap) {
+    var iw = cap && cap.imageWidth, ih = cap && cap.imageHeight;
+    if (iw && ih && iw.max && ih.max && iw.max * ih.max <= vw * vh) return null;
+    var set = {};
+    if (iw && ih && iw.max && ih.max && iw.max >= ih.max && iw.max > MAKS_HD) {
+      var lebar = Math.max(iw.min || 0, MAKS_HD);
+      if (lebar <= iw.max) set.imageWidth = lebar;
+    }
+    return ic.takePhoto(set).then(null, function () { return ic.takePhoto(); });
+  }).then(function (blob) {
+    if (!blob || !blob.size) return null;
+    return new Promise(function (ok) {
+      var url = URL.createObjectURL(blob), img = new Image();
+      img.onload = function () {
+        var w = img.naturalWidth, h = img.naturalHeight, c = null;
+        if (w && h && (w > h) === (vw > vh) && w * h > vw * vh) { try { c = gambarKanvas(img, w, h, true, MAKS_HD); } catch (e) { c = null; } }
+        URL.revokeObjectURL(url);
+        ok(c);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); ok(null); };
+      img.src = url;
+    });
   });
 }
 function kameraGagal(pesan) {
@@ -931,6 +998,7 @@ function kameraGagal(pesan) {
 function hentikanVideo() {
   hentikanLoopWajah();
   if (K.stream){ K.stream.getTracks().forEach(function (t) { t.stop(); }); K.stream = null; }
+  K.ic = null; K.icCap = null;
   $('kamVideo').srcObject = null;
 }
 function tutupKamera() {
@@ -1045,7 +1113,7 @@ function jadiFoto(c, sumber, umur, cHd) {
   K.fotoHd = null;
   if (cHd) {
     var qh = 0.92, uh = cHd.toDataURL('image/jpeg', qh);
-    while (uh.length > 4500000 && qh > 0.6) { qh -= 0.08; uh = cHd.toDataURL('image/jpeg', qh); }
+    while (uh.length > 15000000 && qh > 0.6) { qh -= 0.08; uh = cHd.toDataURL('image/jpeg', qh); }
     K.fotoHd = uh;
   }
   K.foto = url; K.sumber = sumber; K.umur = umur || 0;
@@ -1150,7 +1218,7 @@ function loopWajah() {
   if ($('kamera').hidden || K.foto) return;
   var v = $('kamVideo');
   if (cekWajahAktif() && W.alat && K.stream && v.videoWidth && v.readyState >= 2 && performance.now() - W.tLalu > 180) {
-    W.hasil = deteksiDari(v, v.videoWidth, v.videoHeight);
+    W.hasil = deteksiDari(sumberDeteksi(v), v.videoWidth, v.videoHeight);
     renderWajah();
   }
   W.raf = requestAnimationFrame(loopWajah);
@@ -1187,12 +1255,28 @@ $('kamAmbil').onclick = function () {
   if (!K.stream || !v.videoWidth) { toast('Kamera belum siap. Tunggu sebentar.', 'galat'); return; }
   var cw = null;
   if (cekWajahAktif() && W.alat) {
-    cw = deteksiDari(v, v.videoWidth, v.videoHeight);
+    cw = deteksiDari(sumberDeteksi(v), v.videoWidth, v.videoHeight);
     if (cw && !cw.ok) { W.hasil = cw; renderWajah(); toast(cw.pesan, 'galat'); return; }
   } else if (!statusWajah().boleh) { toast('Tunggu cek wajah siap.', 'galat'); return; }
   K.wajah = wajahUntukKirim(cw);
-  var hd = S.data.mutuFoto === 'hd';
-  jadiFoto(gambarKanvas(v, v.videoWidth, v.videoHeight, true), 'KAMERA', 0, hd ? gambarKanvas(v, v.videoWidth, v.videoHeight, true, 2048) : null);
+  var hd = S.data.mutuFoto === 'hd', vw = v.videoWidth, vh = v.videoHeight;
+  var cBiasa = gambarKanvas(v, vw, vh, true);
+  if (!hd) { jadiFoto(cBiasa, 'KAMERA', 0, null); return; }
+  var cVideo = gambarKanvas(v, vw, vh, true, MAKS_HD);
+  if (!K.ic) { jadiFoto(cBiasa, 'KAMERA', 0, cVideo); return; }
+  var tombol = this, beres = false;
+  var akhiri = function (cHd) {
+    if (beres) return;
+    beres = true;
+    sibuk(false);
+    tombol.disabled = false;
+    if ($('kamera').hidden || K.foto) return;
+    jadiFoto(cBiasa, 'KAMERA', 0, cHd || cVideo);
+  };
+  tombol.disabled = true;
+  sibuk(true, 'Memproses foto...');
+  setTimeout(function () { akhiri(null); }, 7000);
+  fotoAsliKamera(vw, vh).then(akhiri, function () { akhiri(null); });
 };
 $('kamUlang').onclick = function () { K.foto = null; K.wajah = null; faseKamera('ambil'); mulaiVideo(); };
 $('kamFile').addEventListener('change', function () {
@@ -1210,7 +1294,7 @@ $('kamFile').addEventListener('change', function () {
     }
     K.wajah = wajahUntukKirim(cw);
     var hd = S.data.mutuFoto === 'hd';
-    jadiFoto(gambarKanvas(img, img.naturalWidth, img.naturalHeight, false), 'FILE', umur, hd ? gambarKanvas(img, img.naturalWidth, img.naturalHeight, false, 2048) : null); URL.revokeObjectURL(url); $('kamPesan').hidden = true; };
+    jadiFoto(gambarKanvas(img, img.naturalWidth, img.naturalHeight, false), 'FILE', umur, hd ? gambarKanvas(img, img.naturalWidth, img.naturalHeight, false, MAKS_HD) : null); URL.revokeObjectURL(url); $('kamPesan').hidden = true; };
   img.onerror = function () { toast('Foto tidak bisa dibaca. Coba lagi.', 'galat'); };
   img.src = url;
 });

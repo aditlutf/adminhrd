@@ -792,7 +792,7 @@ function infoWajah(w) {
   if (p[0] === 'OK') return '<span class="lb-alamat"><span class="chip ok">Cek wajah lolos</span> <small>' + esc(p.slice(1).map(function (x) { return /\d$/.test(x) && !/^wajah/.test(x) ? x + '°' : x; }).join(', ')) + '</small></span>';
   return '<span class="lb-alamat"><span class="chip warn">Tanpa cek wajah</span> <small>' + esc(p.slice(1).join(' ')) + '</small></span>';
 }
-var FC = { buka: null, mem: {}, memUrut: [], jalan: {}, MAKS: 400, MAKS_BYTE: 150000000, rapi: false, praJalan: false, praMinta: false, praUrut: [] };
+var FC = { buka: null, mem: {}, memUrut: [], jalan: {}, MAKS: 400, MAKS_BYTE: 600000000, rapi: false, praJalan: false, praMinta: false, praUrut: [] };
 function fcDb() {
   if (FC.buka) return FC.buka;
   FC.buka = new Promise(function (ok) {
